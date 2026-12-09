@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from ..alerts import repo as alerts_repo
 from ..alerts.model import parse_utc
+from ..config import SCHOOL_YEAR_START
 from ..timetable.model import Lesson
 from .aggregate import Bucket, by_period, subject_by_month
 from .model import LossReport
@@ -48,7 +49,7 @@ def build_report(
     end = datetime.combine(last_day + timedelta(days=1), time(0), tzinfo=KYIV)
     rows = alerts_repo.alerts_for_raion(conn, oblast, raion, _utc_text(start), _utc_text(end))
     intervals = [(parse_utc(s), parse_utc(f) if f else now) for s, f in rows]
-    report = compute_losses(lessons, intervals, first_day, last_day)
+    report = compute_losses(lessons, intervals, first_day, last_day, SCHOOL_YEAR_START)
     gaps = gaps_in_period(first_day, last_day)
     starts = [s for s, _ in intervals]
     return ReportView(

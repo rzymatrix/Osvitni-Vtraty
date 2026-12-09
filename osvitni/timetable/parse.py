@@ -11,12 +11,15 @@ Two table layouts are accepted (from pasted text, CSV or an Excel sheet):
 A class split into groups lists each group as its own subject at the same time, e.g.
 `Англійська мова (1 група)` and `Англійська мова (2 група)` (in a grid: one cell, separated by
 `/` or a line break).
+
+Alternating weeks: mark a subject with `(п)` for even (парний) or `(н)` for odd (непарний)
+weeks, e.g. `Математика(п) Інформатика(н)` in one cell. The school year starts on an odd week.
 """
 
 import re
 from datetime import time
 
-from .model import Lesson
+from .model import EVEN, ODD, Lesson
 
 _DAYS = {
     "понеділок": 0, "пн": 0, "monday": 0, "mon": 0,
@@ -56,6 +59,24 @@ _LIST_EXAMPLE = "Приклад: Понеділок | 08:30 | 09:15 | Матем
 
 Table = list[list[str]]
 
+_PARITY = re.compile(r"\s*(.+?)\s*\(\s*(п|н|парн\w*|непарн\w*)\s*\)", re.IGNORECASE)
+
+
+def split_cell(cell: str) -> list[tuple[str, str | None]]:
+    """One timetable cell -> [(subject, parity)]: groups split on `/` or a line break,
+    `(п)` / `(н)` mark even / odd weeks; text without a mark is taught every week."""
+    out: list[tuple[str, str | None]] = []
+    for part in re.split(r"\s*(?:/|\n)\s*", cell):
+        pos = 0
+        for m in _PARITY.finditer(part):
+            parity = ODD if m.group(2).lower().startswith("н") else EVEN
+            out.append((m.group(1).strip(" ,;"), parity))
+            pos = m.end()
+        rest = part[pos:].strip(" ,;")
+        if rest:
+            out.append((rest, None))
+    return [(s, p) for s, p in out if s and s not in ("-", "—")]
+
 
 def _clean(rows: Table) -> list[tuple[int, list[str]]]:
     """Drop blank rows / comments and trailing empty cells; keep 1-based row numbers."""
@@ -92,9 +113,8 @@ def _parse_grid(rows: list[tuple[int, list[str]]], days: dict[int, int]) -> list
             raise TimetableError(f"Рядок {no}: некоректний час уроку «{cells[0]}».")
         for col, day in days.items():
             cell = cells[col] if col < len(cells) else ""
-            for subject in re.split(r"\s*(?:/|\n)\s*", cell):  # one cell, several groups
-                if subject and subject not in ("-", "—"):
-                    lessons.append(Lesson(day, start, end, subject))
+            for subject, parity in split_cell(cell):  # groups and odd/even weeks
+                lessons.append(Lesson(day, start, end, subject, parity))
     return lessons
 
 
@@ -115,9 +135,10 @@ def _parse_list(rows: list[tuple[int, list[str]]]) -> list[Lesson]:
             )
         if end <= start:
             raise TimetableError(f"Рядок {no}: кінець уроку має бути пізніше за початок.")
-        if not subject:
+        entries = split_cell(subject)
+        if not entries:
             raise TimetableError(f"Рядок {no}: не вказано предмет.")
-        lessons.append(Lesson(day, start, end, subject))
+        lessons.extend(Lesson(day, start, end, s, parity) for s, parity in entries)
     return lessons
 
 

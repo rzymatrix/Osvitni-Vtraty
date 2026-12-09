@@ -10,10 +10,16 @@ class LessonLoss:
     start: str
     end: str
     subject: str
+    parity: str | None = None
     occurrences: int = 0  # how many times the lesson took place in the period
     affected: int = 0  # how many of those overlapped an alert
     scheduled_minutes: int = 0
     lost_minutes: float = 0.0
+
+    @property
+    def per_week(self) -> float:
+        """Average times per week: alternating-week lessons count as half."""
+        return 1.0 if self.parity is None else 0.5
 
 
 @dataclass

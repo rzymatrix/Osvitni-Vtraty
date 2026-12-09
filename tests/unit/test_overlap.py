@@ -66,3 +66,21 @@ def test_parallel_groups_count_once_for_the_class_but_separately_per_subject():
         "Англійська мова (2 група)": 15,
     }
     assert report.lessons_affected == 2
+
+
+def test_alternating_weeks_start_odd_on_the_school_year_week():
+    from osvitni.losses.overlap import week_parity
+
+    start = date(2026, 9, 1)  # Tuesday; its week (31.08–06.09) is week 1 = odd
+    assert week_parity(date(2026, 8, 31), start) == "odd"
+    assert week_parity(date(2026, 9, 7), start) == "even"
+    assert week_parity(date(2026, 9, 14), start) == "odd"
+
+    lessons = [
+        Lesson(0, time(8, 30), time(9, 15), "Математика", "even"),
+        Lesson(0, time(8, 30), time(9, 15), "Інформатика", "odd"),
+    ]
+    report = compute_losses(lessons, [], date(2026, 8, 31), date(2026, 9, 13), start)
+    held = {row.subject: row.occurrences for row in report.lessons}
+    assert held == {"Математика": 1, "Інформатика": 1}  # two Mondays, one each
+    assert report.scheduled_minutes == 90

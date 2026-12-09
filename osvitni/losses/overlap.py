@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from ..timetable.model import Lesson
+from ..timetable.model import ODD, Lesson
 from .model import DayTotal, LessonLoss, LossReport, Occurrence, SubjectLoss
 
 KYIV = ZoneInfo("Europe/Kyiv")
@@ -49,16 +49,30 @@ def lesson_interval_utc(lesson: Lesson, day: date) -> Interval:
     return start, end
 
 
+def week_parity(day: date, year_start: date) -> str:
+    """ODD / EVEN for the school week containing `day`; the week of `year_start` is week 1 (odd)."""
+    monday = day - timedelta(days=day.weekday())
+    first_monday = year_start - timedelta(days=year_start.weekday())
+    week_no = (monday - first_monday).days // 7 + 1
+    return ODD if week_no % 2 else "even"
+
+
 def compute_losses(
-    lessons: list[Lesson], alerts: Iterable[Interval], first_day: date, last_day: date
+    lessons: list[Lesson],
+    alerts: Iterable[Interval],
+    first_day: date,
+    last_day: date,
+    year_start: date | None = None,
 ) -> LossReport:
+    """`year_start` anchors odd/even weeks (defaults to `first_day`)."""
+    year_start = year_start or first_day
     lessons = list(dict.fromkeys(lessons))  # an identical row listed twice is one lesson
     alerts = list(alerts)
     merged = merge_intervals(alerts)
     by_lesson = {
         lesson: LessonLoss(
             lesson.weekday, lesson.start.strftime("%H:%M"), lesson.end.strftime("%H:%M"),
-            lesson.subject,
+            lesson.subject, lesson.parity,
         )
         for lesson in lessons
     }  # fmt: skip
@@ -67,7 +81,12 @@ def compute_losses(
     hit: set[int] = set()
     day = first_day
     while day <= last_day:
-        todays = [lesson for lesson in lessons if lesson.weekday == day.weekday()]
+        parity = week_parity(day, year_start)
+        todays = [
+            lesson
+            for lesson in lessons
+            if lesson.weekday == day.weekday() and lesson.parity in (None, parity)
+        ]
         if todays:
             # Parallel groups share the class's time: count the union of lesson intervals once.
             class_time = merge_intervals(lesson_interval_utc(lesson, day) for lesson in todays)

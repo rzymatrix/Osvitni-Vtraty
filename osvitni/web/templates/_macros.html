@@ -23,4 +23,5 @@
 {%- endmacro %}
 
 {% macro hours(minutes) -%}{{ "{:,.1f}".format(minutes / 60).replace(",", " ").replace(".", ",") }}{%- endmacro %}
+{% macro num(value) -%}{{ ("%.1f"|format(value)).rstrip("0").rstrip(".") | replace(".", ",") }}{%- endmacro %}
 {% macro pct(value) -%}{{ "%.1f"|format(value) | replace(".", ",") }}{%- endmacro %}

@@ -95,7 +95,7 @@ def test_template_download_is_a_parseable_workbook(client):
     resp = client.get("/template.xlsx")
     assert resp.status_code == 200
     assert "spreadsheetml" in resp.headers["Content-Type"]
-    assert len(parse_xlsx(resp.data)) == 8
+    assert len(parse_xlsx(resp.data)) == 28
 
 
 def test_report_accepts_excel_grid_upload(app, client):

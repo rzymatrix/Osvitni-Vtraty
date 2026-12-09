@@ -91,3 +91,29 @@ def test_template_contains_english_groups():
 
     subjects = {lesson.subject for lesson in parse_xlsx(template_bytes())}
     assert {"Англійська мова (1 група)", "Англійська мова (2 група)"} <= subjects
+
+
+def test_odd_even_week_marks_in_a_cell():
+    from osvitni.timetable.parse import split_cell
+
+    assert split_cell("Математика(п) Інформатика(н)") == [
+        ("Математика", "even"),
+        ("Інформатика", "odd"),
+    ]
+    assert split_cell("Англійська мова (1 група)(н) / Хімія") == [
+        ("Англійська мова (1 група)", "odd"),
+        ("Хімія", None),
+    ]
+    assert split_cell("Біологія (Н)") == [("Біологія", "odd")]
+
+
+def test_template_is_a_weekday_grid_with_groups_and_alternating_weeks():
+    from osvitni.timetable.xlsx import parse_xlsx, template_bytes
+
+    lessons = parse_xlsx(template_bytes())
+    tue_0925 = {(lesson.subject, lesson.parity) for lesson in lessons
+                if lesson.weekday == 1 and lesson.start == time(9, 25)}  # fmt: skip
+    assert tue_0925 == {("Математика", "even"), ("Інформатика", "odd")}
+    assert {"Англійська мова (1 група)", "Англійська мова (2 група)"} <= {
+        lesson.subject for lesson in lessons
+    }

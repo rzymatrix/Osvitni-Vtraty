@@ -10,7 +10,7 @@ from ..db import get_db
 from ..errors import ValidationError
 from ..losses import service as losses_service
 from ..losses.overlap import KYIV
-from ..timetable.model import WEEKDAY_NAMES
+from ..timetable.model import PARITY_LABELS, WEEKDAY_NAMES
 from ..timetable.parse import TimetableError, parse_timetable
 from ..timetable.xlsx import parse_xlsx, template_bytes
 
@@ -85,6 +85,7 @@ def report():
         source_name=upload.filename if upload and upload.filename else None,
         chart_data=_chart_data(view),
         weekdays=WEEKDAY_NAMES,
+        parity_labels=PARITY_LABELS,
     )
 
 

@@ -12,7 +12,7 @@
     <div class="chips">
       <span class="chip">{{ ui.icon("pin", 15) }} <b>{% if raion %}{{ raion }}, {% endif %}{{ oblast }}</b></span>
       <span class="chip">{{ ui.icon("calendar", 15) }} <b>{{ first.strftime('%d.%m.%Y') }} — {{ last.strftime('%d.%m.%Y') }}</b></span>
-      <span class="chip">{{ ui.icon("sheet", 15) }} {% if source_name %}<b>{{ source_name }}</b> · {% endif %}{{ r.subjects|length }} предметів, {{ r.lessons|length }} уроків на тиждень</span>
+      <span class="chip">{{ ui.icon("sheet", 15) }} {% if source_name %}<b>{{ source_name }}</b> · {% endif %}{{ r.subjects|length }} предметів, {{ ui.num(r.lessons | sum(attribute='per_week')) }} уроків на тиждень</span>
     </div>
   </section>
 
@@ -89,7 +89,7 @@
             {{ ui.tile("Втрачено", ui.hours(s.lost_minutes), "год") }}
             {{ ui.tile("Частка часу", ui.pct(s.percent), "%") }}
             {{ ui.tile("Уроків під тривогою", s.affected_lessons, "з " ~ (lessons | sum(attribute="occurrences"))) }}
-            {{ ui.tile("Уроків на тиждень", lessons | length) }}
+            {{ ui.tile("Уроків на тиждень", ui.num(lessons | sum(attribute="per_week"))) }}
           </div>
           <h3>Втрати за місяцями</h3>
           <div class="chart-box small"><canvas aria-label="Втрачені години предмета {{ s.subject }} за місяцями" role="img"></canvas></div>
@@ -97,7 +97,7 @@
           <div class="table-wrap"><table class="data">
             <thead><tr><th>День</th><th>Час</th><th class="n">Проведено</th><th class="n">Під тривогою</th><th class="n">Втрачено, хв</th></tr></thead>
             <tbody>{% for l in lessons %}
-              <tr><td>{{ weekdays[l.weekday] }}</td><td class="num">{{ l.start }}–{{ l.end }}</td><td class="n">{{ l.occurrences }}</td>
+              <tr><td>{{ weekdays[l.weekday] }}{% if l.parity %} <span class="badge parity">{{ parity_labels[l.parity] }}</span>{% endif %}</td><td class="num">{{ l.start }}–{{ l.end }}</td><td class="n">{{ l.occurrences }}</td>
                 <td class="n">{{ l.affected }}</td><td class="n">{{ "%.0f"|format(l.lost_minutes) }}</td></tr>
             {% endfor %}</tbody>
           </table></div>
@@ -156,7 +156,8 @@
   <p class="method"><strong>Методика.</strong> Урок втрачає кожну хвилину, коли в районі школи (або в усій
     області; для міст без районів, як Київ, — у всьому місті) діє повітряна тривога; накладені тривоги не
     рахуються двічі. Тривоги лише на рівні громади не враховано. Канікули й свята поки не враховано —
-    урок вважається проведеним у кожен відповідний день тижня періоду.</p>
+    урок вважається проведеним у кожен відповідний день тижня періоду (уроки з позначкою (п) / (н) — лише
+    на парних / непарних тижнях; тиждень 1 вересня — непарний).</p>
 </div>
 <script id="chart-data" type="application/json">{{ chart_data | tojson }}</script>
 {% endblock %}
