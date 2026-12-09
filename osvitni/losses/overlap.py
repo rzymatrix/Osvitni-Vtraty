@@ -1,0 +1,97 @@
+"""The research core: lesson time lost to air-raid alerts. Pure — no Flask, no DB, no clock.
+
+Rule: a lesson loses every minute during which an alert covering the school's raion is active
+(whole-oblast alerts count too). Overlapping alerts are merged first, so no minute is counted
+twice. Lesson times are Europe/Kyiv wall-clock; all math happens in UTC.
+"""
+
+from collections.abc import Iterable
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from ..timetable.model import Lesson
+from .model import LessonLoss, LossReport, Occurrence, SubjectLoss
+
+KYIV = ZoneInfo("Europe/Kyiv")
+Interval = tuple[datetime, datetime]
+
+
+def merge_intervals(intervals: Iterable[Interval]) -> list[Interval]:
+    merged: list[Interval] = []
+    for start, end in sorted(intervals):
+        if end <= start:
+            continue
+        if merged and start <= merged[-1][1]:
+            if end > merged[-1][1]:
+                merged[-1] = (merged[-1][0], end)
+        else:
+            merged.append((start, end))
+    return merged
+
+
+def overlap_seconds(a: Interval, merged: list[Interval], hit: set[int] | None = None) -> float:
+    """Seconds of interval `a` covered by `merged`; indices of touching intervals go to `hit`."""
+    total = 0.0
+    for i, (start, end) in enumerate(merged):
+        if start >= a[1]:
+            break
+        lo, hi = max(start, a[0]), min(end, a[1])
+        if hi > lo:
+            total += (hi - lo).total_seconds()
+            if hit is not None:
+                hit.add(i)
+    return total
+
+
+def lesson_interval_utc(lesson: Lesson, day: date) -> Interval:
+    start = datetime.combine(day, lesson.start, tzinfo=KYIV).astimezone(UTC)
+    end = datetime.combine(day, lesson.end, tzinfo=KYIV).astimezone(UTC)
+    return start, end
+
+
+def compute_losses(
+    lessons: list[Lesson], alerts: Iterable[Interval], first_day: date, last_day: date
+) -> LossReport:
+    alerts = list(alerts)
+    merged = merge_intervals(alerts)
+    by_lesson = {
+        lesson: LessonLoss(
+            lesson.weekday, lesson.start.strftime("%H:%M"), lesson.end.strftime("%H:%M"),
+            lesson.subject,
+        )
+        for lesson in lessons
+    }  # fmt: skip
+    occurrences: list[Occurrence] = []
+    hit: set[int] = set()
+    day = first_day
+    while day <= last_day:
+        for lesson in lessons:
+            if lesson.weekday != day.weekday():
+                continue
+            row = by_lesson[lesson]
+            lost = overlap_seconds(lesson_interval_utc(lesson, day), merged, hit) / 60
+            occurrences.append(Occurrence(day, lesson.subject, lesson.minutes, lost))
+            row.occurrences += 1
+            row.scheduled_minutes += lesson.minutes
+            row.lost_minutes += lost
+            if lost > 0:
+                row.affected += 1
+        day += timedelta(days=1)
+
+    subjects: dict[str, SubjectLoss] = {}
+    for row in by_lesson.values():
+        s = subjects.setdefault(row.subject, SubjectLoss(row.subject))
+        s.scheduled_minutes += row.scheduled_minutes
+        s.lost_minutes += row.lost_minutes
+        s.affected_lessons += row.affected
+
+    report = LossReport(
+        lessons=sorted(by_lesson.values(), key=lambda r: (r.weekday, r.start)),
+        subjects=sorted(subjects.values(), key=lambda s: s.lost_minutes, reverse=True),
+        alerts_count=len(alerts),
+        alerts_in_lessons=len(hit),
+        occurrences=occurrences,
+    )
+    report.scheduled_minutes = sum(r.scheduled_minutes for r in report.lessons)
+    report.lost_minutes = sum(r.lost_minutes for r in report.lessons)
+    return report

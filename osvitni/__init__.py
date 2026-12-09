@@ -7,6 +7,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     from dotenv import load_dotenv
 
     from . import db, migrate
+    from .alerts import cli as alerts_cli
     from .config import load_config
     from .errors import register_error_handlers
     from .web.routes import bp as web_bp
@@ -20,6 +21,7 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     db.init_app(app)
     migrate.init_app(app)
+    alerts_cli.init_app(app)
     register_error_handlers(app)
     app.register_blueprint(web_bp)
     return app

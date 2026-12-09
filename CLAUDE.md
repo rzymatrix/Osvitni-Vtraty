@@ -11,6 +11,7 @@ truth): `docs/architecture-map.md`, ADRs in `docs/adr/`. Feature work follows th
 python -m venv .venv            # Windows: .venv\Scripts\activate · Linux: source .venv/bin/activate
 pip install -e ".[dev]"         # build / install
 flask --app osvitni db upgrade  # apply migrations (db downgrade reverts the latest)
+flask --app osvitni import-archive  # load the public alerts archive (--file local.csv, --since)
 flask --app osvitni run --debug # run locally
 pytest                          # tests
 ruff check . && ruff format --check .   # lint + format check

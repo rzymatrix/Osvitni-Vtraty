@@ -1,7 +1,12 @@
 {% extends "base.html" %}
+{% import "_macros.html" as ui %}
 {% block title %}Помилка {{ status }} — Освітні втрати{% endblock %}
 {% block content %}
-<h1>Помилка {{ status }}</h1>
-<p>{{ message }}</p>
-<p><a href="{{ url_for('web.index') }}">На головну</a></p>
+<div class="wrap" style="padding-top:3rem">
+  <div class="card">
+    <h1>Помилка {{ status }}</h1>
+    <p class="muted">{{ message }}</p>
+    <a class="btn-ghost" href="{{ url_for('web.index') }}">{{ ui.icon("back", 16) }} На головну</a>
+  </div>
+</div>
 {% endblock %}

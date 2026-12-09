@@ -1,29 +1,35 @@
 <!doctype html>
-<html lang="uk">
+<html lang="uk" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
   <title>{% block title %}Освітні втрати{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('web.static', filename='vendor/pico.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('web.static', filename='css/app.css') }}">
   {% block head %}{% endblock %}
 </head>
 <body>
-  <header class="container">
-    <nav>
-      <ul><li><a href="{{ url_for('web.index') }}"><strong>Освітні втрати</strong></a></li></ul>
-    </nav>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="{{ url_for('web.index') }}">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M5 3 2 6M19 3l3 3"/></svg>
+        </span>
+        <span>Освітні втрати<small>навчальний час і повітряні тривоги</small></span>
+      </a>
+      {% block header_action %}{% endblock %}
+    </div>
   </header>
-  <main class="container">
+  <main>
     {% block content %}{% endblock %}
   </main>
-  <footer class="container">
-    <small>
-      Дані про тривоги: архів
-      <a href="https://github.com/Vadimkin/ukrainian-air-raid-sirens-dataset">ukrainian-air-raid-sirens-dataset</a>
-      (Vadimkin, ліцензія MIT).
-    </small>
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>Дослідницький проєкт МАН · 2026</span>
+      <span>Дані про тривоги: архів
+        <a href="https://github.com/Vadimkin/ukrainian-air-raid-sirens-dataset">ukrainian-air-raid-sirens-dataset</a>
+        (Vadimkin, ліцензія MIT).</span>
+    </div>
   </footer>
   {% block scripts %}{% endblock %}
 </body>

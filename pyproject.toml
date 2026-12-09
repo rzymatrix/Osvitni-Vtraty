@@ -11,6 +11,8 @@ dependencies = [
     "flask>=3.0",
     "httpx>=0.27",
     "python-dotenv>=1.0",
+    "tzdata>=2024.1",  # IANA zones for zoneinfo on Windows
+    "openpyxl>=3.1",  # Excel timetable upload + template
 ]
 
 [project.optional-dependencies]
@@ -36,3 +38,6 @@ extend-exclude = ["osvitni/web/static"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E501"]  # long literal test data rows

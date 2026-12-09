@@ -20,6 +20,7 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 copy .env.example .env        # then edit .env
 flask --app osvitni db upgrade
+flask --app osvitni import-archive   # downloads ~30 MB, ~1 min
 flask --app osvitni run --debug
 ```
 
@@ -31,6 +32,7 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env          # then edit .env
 flask --app osvitni db upgrade
+flask --app osvitni import-archive   # downloads ~30 MB, ~1 min
 flask --app osvitni run --debug
 ```
 
