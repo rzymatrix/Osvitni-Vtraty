@@ -1,0 +1,28 @@
+{# Shared Jinja2 macros. Import with: {% import "_macros.html" as ui %} #}
+
+{% macro field(name, label, type="text", value="", required=false, error=none) -%}
+<label for="{{ name }}">{{ label }}
+  <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value }}"
+         {%- if required %} required{% endif %}
+         {%- if error %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
+  {% if error %}<small id="{{ name }}-error">{{ error }}</small>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro stat_tile(label, value, unit="") -%}
+<article>
+  <header><small>{{ label }}</small></header>
+  <strong>{{ value }}</strong>{% if unit %} {{ unit }}{% endif %}
+</article>
+{%- endmacro %}
+
+{% macro data_table(headers, rows) -%}
+<div class="overflow-auto">
+  <table>
+    <thead><tr>{% for h in headers %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{%- endmacro %}

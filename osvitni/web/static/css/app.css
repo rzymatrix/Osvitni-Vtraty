@@ -1,0 +1,10 @@
+/* Project overrides of Pico.css variables. Keep this file small. */
+:root {
+  --pico-primary: #1d5fa8;
+  --pico-primary-hover: #164a84;
+  --pico-font-size: 100%;
+}
+
+footer small {
+  color: var(--pico-muted-color);
+}

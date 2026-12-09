@@ -1,2 +1,10 @@
 .claude/*.local.md
 .worktrees/
+.venv/
+instance/
+.env
+__pycache__/
+*.sqlite3
+*.egg-info/
+.pytest_cache/
+.ruff_cache/

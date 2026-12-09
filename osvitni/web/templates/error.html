@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Помилка {{ status }} — Освітні втрати{% endblock %}
+{% block content %}
+<h1>Помилка {{ status }}</h1>
+<p>{{ message }}</p>
+<p><a href="{{ url_for('web.index') }}">На головну</a></p>
+{% endblock %}

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Освітні втрати{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('web.static', filename='vendor/pico.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('web.static', filename='css/app.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="container">
+    <nav>
+      <ul><li><a href="{{ url_for('web.index') }}"><strong>Освітні втрати</strong></a></li></ul>
+    </nav>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="container">
+    <small>
+      Дані про тривоги: архів
+      <a href="https://github.com/Vadimkin/ukrainian-air-raid-sirens-dataset">ukrainian-air-raid-sirens-dataset</a>
+      (Vadimkin, ліцензія MIT).
+    </small>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
