@@ -17,7 +17,7 @@
     var keep = raion.dataset.selected || raion.value;
     var list = regions[oblast.value] || [];
     raion.innerHTML = "";
-    raion.appendChild(option("", list.length ? "Оберіть район" : "Спершу оберіть область"));
+    raion.appendChild(option("", list.length ? "Оберіть район" : "Спершу область"));
     list.forEach(function (name) {
       var opt = option(name || "__whole__", name || "Уся територія");
       if (opt.value === keep || list.length === 1) opt.selected = true;

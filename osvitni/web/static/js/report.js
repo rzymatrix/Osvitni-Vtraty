@@ -155,6 +155,27 @@
     b.addEventListener("click", function () { showSubject(b.dataset.subject); });
   });
 
+  // ---- subject search: filters the list (and the all-subjects table); opens the first match
+  var search = document.getElementById("subject-search");
+  var empty = document.getElementById("subject-empty");
+  if (search) {
+    search.addEventListener("input", function () {
+      var q = search.value.trim().toLowerCase();
+      var first = null, current = null;
+      navButtons.forEach(function (b) {
+        var match = !q || b.dataset.name.indexOf(q) !== -1;
+        b.hidden = !match;
+        if (match && !first) first = b;
+        if (match && b.getAttribute("aria-current") === "true") current = b;
+      });
+      document.querySelectorAll("#panel-subjects tr[data-name]").forEach(function (tr) {
+        tr.hidden = !!q && tr.dataset.name.indexOf(q) === -1;
+      });
+      empty.hidden = !!first;
+      if (first && !current) showSubject(first.dataset.subject);
+    });
+  }
+
   // ---- period
   var lostChart, alertsChart;
   function drawPeriod(unit) {

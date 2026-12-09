@@ -1,86 +1,78 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
+{% block html_class %}is-landing{% endblock %}
+{% block body_class %}landing{% endblock %}
 {% block content %}
-<section class="hero">
-  <div class="wrap">
+{% if error %}
+<div class="toast" role="alert" id="form-error">{{ ui.icon("warn", 18) }}<span>{{ error }}</span>
+  <button type="button" class="toast-close" aria-label="Закрити" onclick="this.parentNode.remove()">×</button></div>
+{% endif %}
+<div class="wrap landing-grid">
+  <section class="landing-intro">
     <span class="eyebrow">{{ ui.icon("chart", 14) }} Дослідження МАН · 2026</span>
     <h1>Скільки навчального часу забирають повітряні тривоги?</h1>
-    <p class="lead">Оберіть, де знаходиться ваша школа, і завантажте розклад уроків. Ми зіставимо його
-      з історією тривог у вашому районі та покажемо, які предмети втрачають найбільше.</p>
+    <p class="lead">Оберіть, де знаходиться школа, завантажте розклад — і побачите, які предмети
+      втрачають найбільше.</p>
+    <ul class="how-list">
+      <li><span class="ico">{{ ui.icon("pin", 18) }}</span><span><b>Обираєте район</b> — беремо всі його тривоги</span></li>
+      <li><span class="ico">{{ ui.icon("sheet", 18) }}</span><span><b>Завантажуєте розклад</b> — рахуємо з {{ school_year_start }}</span></li>
+      <li><span class="ico">{{ ui.icon("chart", 18) }}</span><span><b>Отримуєте звіт</b> — за предметами й тижнями</span></li>
+    </ul>
     {% if data_info.total %}
     <div class="facts">
       <span><strong>{{ "{:,}".format(data_info.total).replace(",", " ") }}</strong> тривог у базі</span>
-      <span>дані з <strong>{{ data_info.first }}</strong> по <strong>{{ data_info.last }}</strong></span>
+      <span>дані по <strong>{{ data_info.last }}</strong></span>
       <span><strong>{{ regions|length }}</strong> областей</span>
     </div>
     {% endif %}
-  </div>
-</section>
-
-<div class="wrap">
-{% if not regions %}
-  <div class="card">
-    <div class="alert-box">{{ ui.icon("warn") }}<div><strong>База тривог порожня.</strong>
-      Завантажте архів командою <code>flask --app osvitni import-archive</code> і оновіть сторінку.</div></div>
-  </div>
-{% else %}
-  {% if error %}<div class="alert-box error" role="alert">{{ ui.icon("warn") }}<div>{{ error }}</div></div>{% endif %}
-
-  <form method="post" action="{{ url_for('web.report') }}" enctype="multipart/form-data" id="planner-form">
-    <div class="planner">
-      <section class="card">
-        <div class="step-head">
-          <span class="step-no">1</span>
-          <div><h2>Де знаходиться ваша школа</h2><p>Тривоги оголошують по районах, тому достатньо обрати район.</p></div>
-        </div>
-        <label for="oblast">Область</label>
-        <select name="oblast" id="oblast" required>
-          <option value="">Оберіть область</option>
-          {% for oblast in regions %}
-          <option value="{{ oblast }}" {% if oblast == form.oblast %}selected{% endif %}>{{ oblast }}</option>
-          {% endfor %}
-        </select>
-        <label for="raion">Район</label>
-        <select name="raion" id="raion" required data-selected="{{ form.raion }}">
-          <option value="">Спершу оберіть область</option>
-        </select>
-        <small class="hint">Для Києва тривога діє на все місто — оберіть «м. Київ».</small>
-      </section>
-
-      <section class="card">
-        <div class="step-head">
-          <span class="step-no">2</span>
-          <div><h2>Розклад уроків</h2><p>Файл Excel або CSV.</p></div>
-        </div>
-        <label class="dropzone" id="dropzone">
-          <input type="file" name="timetable_file" id="timetable_file" accept=".xlsx,.csv,.txt">
-          <span class="dz-icon">{{ ui.icon("sheet", 24) }}</span>
-          <span class="dz-empty"><strong>Перетягніть файл сюди</strong><br><small>або натисніть, щоб обрати · .xlsx, .csv · до 200 КБ</small></span>
-          <span class="file-chip">{{ ui.icon("file") }} <span id="file-name"></span></span>
-        </label>
-        <div class="row-actions">
-          <a class="btn-ghost" href="{{ url_for('web.timetable_template') }}">{{ ui.icon("download", 16) }} Завантажити шаблон Excel</a>
-        </div>
-      </section>
-    </div>
-
-    <div class="submit-bar">
-      <span class="muted">{{ ui.icon("calendar", 16) }} Аналіз з початку навчального року — з {{ school_year_start }}</span>
-      <button type="submit" class="btn-primary">Порахувати втрати {{ ui.icon("arrow") }}</button>
-    </div>
-  </form>
-
-  <section class="how">
-    <div><span class="ico">{{ ui.icon("pin", 20) }}</span><b>1. Обираєте район</b>
-      <p>Беремо всі тривоги, що діяли у вашому районі або в усій області.</p></div>
-    <div><span class="ico">{{ ui.icon("sheet", 20) }}</span><b>2. Завантажуєте розклад</b>
-      <p>Кожен урок повторюється щотижня з початку навчального року.</p></div>
-    <div><span class="ico">{{ ui.icon("chart", 20) }}</span><b>3. Отримуєте звіт</b>
-      <p>Скільки хвилин кожного уроку припало на тривогу — за предметами й тижнями.</p></div>
   </section>
 
-  <script id="regions-data" type="application/json">{{ regions | tojson }}</script>
-{% endif %}
+  <section class="card landing-card">
+  {% if not regions %}
+    <div class="alert-box">{{ ui.icon("warn") }}<div><strong>База тривог порожня.</strong>
+      Завантажте архів командою <code>flask --app osvitni import-archive</code> і оновіть сторінку.</div></div>
+  {% else %}
+    <form method="post" action="{{ url_for('web.report') }}" enctype="multipart/form-data" id="planner-form">
+      <div class="step-head">
+        <span class="step-no">1</span>
+        <h2>Де знаходиться ваша школа</h2>
+      </div>
+      <div class="pair">
+        <label>Область
+          <select name="oblast" id="oblast" required>
+            <option value="">Оберіть область</option>
+            {% for oblast in regions %}
+            <option value="{{ oblast }}" {% if oblast == form.oblast %}selected{% endif %}>{{ oblast }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Район
+          <select name="raion" id="raion" required data-selected="{{ form.raion }}">
+            <option value="">Спершу область</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="step-head step-2">
+        <span class="step-no">2</span>
+        <h2>Розклад уроків</h2>
+        <span class="muted step-note">Файл Excel або CSV</span>
+      </div>
+      <label class="dropzone" id="dropzone">
+        <input type="file" name="timetable_file" id="timetable_file" accept=".xlsx,.csv,.txt">
+        <span class="dz-icon">{{ ui.icon("sheet", 22) }}</span>
+        <span class="dz-empty"><strong>Перетягніть файл сюди</strong><small>або натисніть, щоб обрати · до 200 КБ</small></span>
+        <span class="file-chip">{{ ui.icon("file") }} <span id="file-name"></span></span>
+      </label>
+
+      <div class="landing-actions">
+        <a class="btn-ghost" href="{{ url_for('web.timetable_template') }}">{{ ui.icon("download", 16) }} Шаблон Excel</a>
+        <button type="submit" class="btn-primary">Порахувати втрати {{ ui.icon("arrow") }}</button>
+      </div>
+    </form>
+    <script id="regions-data" type="application/json">{{ regions | tojson }}</script>
+  {% endif %}
+  </section>
 </div>
 {% endblock %}
 {% block scripts %}
