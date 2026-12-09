@@ -1,0 +1,61 @@
+{
+  "slug": "_scaffold",
+  "source": "docs/architecture-map.md (mode: greenfield-bootstrap) + docs/adr/0001-0003",
+  "smoke_test": "pip install -e \".[dev]\" succeeds; `flask --app osvitni run` boots and GET / returns 200; `pytest` runs green; `flask --app osvitni db upgrade` then `db downgrade` apply and revert cleanly; `ruff check .` and `ruff format --check .` pass",
+  "tasks": [
+    {
+      "id": "S1",
+      "title": "Create the package layout, pyproject.toml and the Flask app factory",
+      "layer": "scaffold",
+      "deps": [],
+      "acs": [],
+      "dod": "project installs with `pip install -e \".[dev]\"` (Python >=3.12; deps flask, httpx, python-dotenv; dev deps pytest, ruff with line-length 100); `create_app(test_config=None)` in osvitni/__init__.py loads config from env/.env (DATABASE_PATH default instance/osvitni.sqlite3, SECRET_KEY, ALERTS_IN_UA_TOKEN), registers errors and DB teardown; empty sub-packages regions/, alerts/ (with sources/), timetable/, losses/, web/ exist; .env.example lists the variables; .gitignore adds .venv/, instance/, .env, __pycache__/, *.sqlite3",
+      "files_hint": ["pyproject.toml", "osvitni/__init__.py", "osvitni/config.py", "osvitni/errors.py", "osvitni/db.py", "osvitni/regions/", "osvitni/alerts/sources/", "osvitni/timetable/", "osvitni/losses/", "osvitni/web/", ".env.example", ".gitignore"]
+    },
+    {
+      "id": "S2",
+      "title": "Wire the pytest harness and the app-boots smoke test",
+      "layer": "scaffold",
+      "deps": ["S1"],
+      "acs": [],
+      "dod": "tests/conftest.py provides `app` (temporary SQLite file, migrated) and `client` fixtures; tests/integration/test_smoke.py asserts create_app() boots and GET / returns 200; tests/unit/ exists with one trivial test; `pytest` runs green",
+      "files_hint": ["tests/conftest.py", "tests/integration/test_smoke.py", "tests/unit/"]
+    },
+    {
+      "id": "S3",
+      "title": "Add the SQL migration runner (`flask db upgrade` / `flask db downgrade`) and a baseline migration",
+      "layer": "scaffold",
+      "deps": ["S1"],
+      "acs": [],
+      "dod": "osvitni/migrate.py applies migrations/NNNN_name.up.sql in order and reverts the latest with its .down.sql, tracking applied versions in table schema_migrations, each migration in a transaction; migrations/0001_baseline.up.sql + .down.sql exist (enable foreign keys / no-op baseline); `flask --app osvitni db upgrade` then `db downgrade` run cleanly on a fresh file; an integration test covers upgrade→downgrade",
+      "files_hint": ["osvitni/migrate.py", "migrations/0001_baseline.up.sql", "migrations/0001_baseline.down.sql", "tests/integration/test_migrate.py"]
+    },
+    {
+      "id": "S4",
+      "title": "Add the base UI: layout, macros, vendored Pico.css and Chart.js, home page",
+      "layer": "scaffold",
+      "deps": ["S1"],
+      "acs": [],
+      "dod": "osvitni/web/routes.py blueprint serves GET / rendering index.html which extends base.html (lang=\"uk\", Ukrainian placeholder text, footer with archive attribution link + MIT note); Pico.css and Chart.js files vendored under osvitni/web/static/vendor/ with versions noted; static/css/app.css overrides Pico variables; templates/_macros.html exists; page loads with no external network requests",
+      "files_hint": ["osvitni/web/routes.py", "osvitni/web/templates/base.html", "osvitni/web/templates/index.html", "osvitni/web/templates/_macros.html", "osvitni/web/static/vendor/", "osvitni/web/static/css/app.css", "osvitni/web/static/js/"]
+    },
+    {
+      "id": "S5",
+      "title": "Add the CI workflow (install + ruff + pytest)",
+      "layer": "scaffold",
+      "deps": ["S2"],
+      "acs": [],
+      "dod": "CI config is valid YAML; on push/PR it sets up Python 3.12, runs `pip install -e \".[dev]\"`, `ruff check .`, `ruff format --check .`, `pytest` — the same commands as architecture-map.md build_cmd/lint_cmd/test_cmd",
+      "files_hint": [".github/workflows/ci.yml"]
+    },
+    {
+      "id": "S6",
+      "title": "Write CLAUDE.md and README.md from the foundation conventions",
+      "layer": "scaffold",
+      "deps": ["S1"],
+      "acs": [],
+      "dod": "CLAUDE.md states the conventions from architecture-map.md (module layers, pure loss core, UTC/Europe/Kyiv time rule, SQL only in repo.py, migration naming, error envelope, token secrecy, English code / Ukrainian UI, commands); README.md gives Windows + Linux setup (venv, install, .env, db upgrade, run, test)",
+      "files_hint": ["CLAUDE.md", "README.md"]
+    }
+  ]
+}
