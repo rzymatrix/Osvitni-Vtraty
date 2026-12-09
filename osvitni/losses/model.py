@@ -38,6 +38,15 @@ class Occurrence:
     lost_minutes: float
 
 
+@dataclass(frozen=True)
+class DayTotal:
+    """Class time on one date: lessons of parallel groups count once."""
+
+    day: date
+    scheduled_minutes: int
+    lost_minutes: float
+
+
 @dataclass
 class LossReport:
     lessons: list[LessonLoss] = field(default_factory=list)
@@ -47,6 +56,7 @@ class LossReport:
     alerts_count: int = 0
     alerts_in_lessons: int = 0  # merged alert periods that hit at least one lesson
     occurrences: list[Occurrence] = field(default_factory=list)
+    days: list[DayTotal] = field(default_factory=list)
 
     @property
     def lessons_total(self) -> int:

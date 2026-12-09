@@ -4,6 +4,13 @@ from osvitni.alerts import repo
 from osvitni.alerts.sources.archive import parse_rows
 from osvitni.db import connect
 
+
+def _csv_file(text: str):
+    import io
+
+    return (io.BytesIO(text.encode("utf-8")), "rozklad.csv")
+
+
 CSV = """oblast,raion,hromada,level,started_at,finished_at,source,alert_level,alert_level_source
 Тестова область,Тестовий район,,raion,2026-12-07 06:45:00+00:00,2026-12-07 07:05:00+00:00,official,red,official
 Тестова область,,,oblast,2026-12-07 06:50:00+00:00,2026-12-07 07:00:00+00:00,official,,
@@ -28,10 +35,9 @@ def test_import_is_idempotent_and_report_renders(app, client):
         data={
             "oblast": "Тестова область",
             "raion": "Тестовий район",
-            "date_from": "2026-12-07",
-            "date_to": "2026-12-13",
-            "timetable": "Понеділок, 08:30, 09:15, Математика",
+            "timetable_file": _csv_file("Понеділок, 08:30, 09:15, Математика"),
         },
+        content_type="multipart/form-data",
     )
     html = resp.get_data(as_text=True)
     assert resp.status_code == 200
@@ -41,7 +47,7 @@ def test_import_is_idempotent_and_report_renders(app, client):
 
 
 def test_report_rejects_unknown_region(client):
-    resp = client.post("/report", data={"oblast": "Нема", "raion": "Нема", "timetable": "x"})
+    resp = client.post("/report", data={"oblast": "Нема", "raion": "Нема"})
     assert resp.status_code == 400
     assert "Оберіть область і район" in resp.get_data(as_text=True)
 
@@ -62,10 +68,9 @@ def test_city_without_raions_is_selectable(app, client):
         data={
             "oblast": "м. Тестове",
             "raion": "__whole__",
-            "date_from": "2026-12-07",
-            "date_to": "2026-12-07",
-            "timetable": "Понеділок, 08:30, 09:15, Математика",
+            "timetable_file": _csv_file("Понеділок, 08:30, 09:15, Математика"),
         },
+        content_type="multipart/form-data",
     )
     assert resp.status_code == 200
     assert '"lostHours": [0.25]' in resp.get_data(as_text=True)
@@ -90,7 +95,7 @@ def test_template_download_is_a_parseable_workbook(client):
     resp = client.get("/template.xlsx")
     assert resp.status_code == 200
     assert "spreadsheetml" in resp.headers["Content-Type"]
-    assert len(parse_xlsx(resp.data)) == 5
+    assert len(parse_xlsx(resp.data)) == 8
 
 
 def test_report_accepts_excel_grid_upload(app, client):
@@ -113,8 +118,6 @@ def test_report_accepts_excel_grid_upload(app, client):
         data={
             "oblast": "Тестова область",
             "raion": "Тестовий район",
-            "date_from": "2026-12-07",
-            "date_to": "2026-12-13",
             "timetable_file": (io.BytesIO(data), "rozklad.xlsx"),
         },
         content_type="multipart/form-data",
@@ -133,3 +136,22 @@ def test_old_xls_is_rejected_with_message(client):
         content_type="multipart/form-data",
     )
     assert resp.status_code == 400
+
+
+def test_missing_file_asks_for_upload(app, client):
+    conn = connect(app.config["DATABASE_PATH"])
+    try:
+        repo.insert_many(conn, parse_rows(CSV.splitlines()))
+    finally:
+        conn.close()
+    resp = client.post("/report", data={"oblast": "Тестова область", "raion": "Тестовий район"})
+    assert resp.status_code == 400
+    assert "Завантажте файл розкладу" in resp.get_data(as_text=True)
+
+
+def test_home_page_has_no_text_paste_or_period_picker(client):
+    html = client.get("/").get_data(as_text=True)
+    assert 'name="timetable"' not in html
+    assert 'name="date_from"' not in html
+    assert "київський" not in html
+    assert "theme-toggle" in html

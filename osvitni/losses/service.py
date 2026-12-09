@@ -53,8 +53,8 @@ def build_report(
     starts = [s for s, _ in intervals]
     return ReportView(
         report=report,
-        weeks=by_period(report.occurrences, starts, first_day, last_day, "week", gaps),
-        months=by_period(report.occurrences, starts, first_day, last_day, "month", gaps),
+        weeks=by_period(report.days, starts, first_day, last_day, "week", gaps),
+        months=by_period(report.days, starts, first_day, last_day, "month", gaps),
         subject_months=subject_by_month(report.occurrences, first_day, last_day),
         gaps=gaps,
     )

@@ -1,4 +1,4 @@
-// Form page: raion list follows the oblast; drag-and-drop timetable file; example + period label.
+// Form page: raion list follows the oblast; drag-and-drop timetable file.
 (function () {
   var dataEl = document.getElementById("regions-data");
   if (!dataEl) return;
@@ -53,20 +53,4 @@
   });
   showFile();
 
-  // ---- example timetable
-  var example = JSON.parse(document.getElementById("example-data").textContent);
-  document.getElementById("fill-example").addEventListener("click", function (e) {
-    e.preventDefault();
-    document.getElementById("timetable").value = example;
-  });
-
-  // ---- period label in the collapsed summary
-  var from = document.querySelector('input[name="date_from"]');
-  var to = document.querySelector('input[name="date_to"]');
-  var label = document.getElementById("period-label");
-  function fmt(v) { var p = (v || "").split("-"); return p.length === 3 ? p[2] + "." + p[1] + "." + p[0] : v; }
-  function updateLabel() { label.textContent = fmt(from.value) + " — " + fmt(to.value); }
-  from.addEventListener("change", updateLabel);
-  to.addEventListener("change", updateLabel);
-  updateLabel();
 })();

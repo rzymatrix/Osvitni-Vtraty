@@ -1,7 +1,11 @@
 """Environment-driven settings (loaded from a git-ignored .env via python-dotenv)."""
 
 import os
+from datetime import date
 from pathlib import Path
+
+# Current school year: alert history before this date is neither imported nor analysed.
+SCHOOL_YEAR_START = date(2026, 9, 1)
 
 
 def load_config(instance_path: str) -> dict:

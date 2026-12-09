@@ -3,6 +3,7 @@
 import sqlite3
 from collections.abc import Iterable
 
+from ..regions.order import uk_key
 from .model import Alert, Region
 
 
@@ -36,9 +37,9 @@ def list_regions(conn: sqlite3.Connection) -> list[Region]:
         "SELECT DISTINCT oblast, raion FROM alerts WHERE raion != ''"
         " UNION SELECT DISTINCT oblast, '' FROM alerts"
         " WHERE oblast NOT IN (SELECT oblast FROM alerts WHERE raion != '')"
-        " ORDER BY 1, 2"
     )
-    return [Region(r[0], r[1]) for r in rows]
+    regions = [Region(r[0], r[1]) for r in rows]
+    return sorted(regions, key=lambda r: (uk_key(r.oblast), uk_key(r.raion)))
 
 
 def alerts_for_raion(

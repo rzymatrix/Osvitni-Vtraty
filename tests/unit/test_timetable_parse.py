@@ -63,3 +63,31 @@ def test_excel_cell_values_are_normalized():
     assert _cell_text(datetime(1899, 12, 30, 9, 15)) == "09:15"
     assert _cell_text(0.375) == "09:00"  # Excel fraction of a day
     assert _cell_text(1.0) == "1"
+
+
+def test_groups_in_list_rows_and_in_one_grid_cell():
+    from osvitni.timetable.parse import parse_table
+
+    listed = parse_timetable(
+        "Понеділок, 09:25, 10:10, Англійська мова (1 група)\n"
+        "Понеділок, 09:25, 10:10, Англійська мова (2 група)\n"
+        "Понеділок, 09:25, 10:10, Англійська мова (2 група)\n"  # duplicate row is dropped
+    )
+    assert [lesson.subject for lesson in listed] == [
+        "Англійська мова (1 група)",
+        "Англійська мова (2 група)",
+    ]
+    grid = parse_table(
+        [
+            ["", "Понеділок", "Вівторок"],
+            ["09:25-10:10", "Англійська (1 група) / Англійська (2 група)", ""],
+        ]
+    )
+    assert [lesson.subject for lesson in grid] == ["Англійська (1 група)", "Англійська (2 група)"]
+
+
+def test_template_contains_english_groups():
+    from osvitni.timetable.xlsx import parse_xlsx, template_bytes
+
+    subjects = {lesson.subject for lesson in parse_xlsx(template_bytes())}
+    assert {"Англійська мова (1 група)", "Англійська мова (2 група)"} <= subjects

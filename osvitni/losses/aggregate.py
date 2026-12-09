@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
-from .model import Occurrence
+from .model import DayTotal, Occurrence
 from .overlap import KYIV
 
 MONTHS_UK = ["січ", "лют", "бер", "кві", "тра", "чер", "лип", "сер", "вер", "жов", "лис", "гру"]
@@ -59,7 +59,7 @@ def _make_buckets(first: date, last: date, unit: str) -> dict[date, Bucket]:
 
 
 def by_period(
-    occurrences: Iterable[Occurrence],
+    days: Iterable[DayTotal],
     alert_starts: Iterable[datetime],
     first: date,
     last: date,
@@ -69,10 +69,10 @@ def by_period(
     """unit: 'week' (Monday-based) or 'month'. Alerts are counted by their Kyiv start date."""
     key = week_start if unit == "week" else month_start
     buckets = _make_buckets(first, last, unit)
-    for occ in occurrences:
-        b = buckets[key(occ.day)]
-        b.scheduled_minutes += occ.scheduled_minutes
-        b.lost_minutes += occ.lost_minutes
+    for d in days:
+        b = buckets[key(d.day)]
+        b.scheduled_minutes += d.scheduled_minutes
+        b.lost_minutes += d.lost_minutes
     for started in alert_starts:
         d = (
             started.astimezone(KYIV).date()

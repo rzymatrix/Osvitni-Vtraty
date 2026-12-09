@@ -1,13 +1,16 @@
 """`flask import-archive` — load the public archive CSV into the alerts table."""
 
 import io
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
 import click
 import httpx
 from flask import Flask, current_app
 
+from ..config import SCHOOL_YEAR_START
 from ..db import connect
+from ..losses.overlap import KYIV
 from . import repo
 from .sources.archive import ARCHIVE_URL, parse_rows
 
@@ -22,9 +25,9 @@ from .sources.archive import ARCHIVE_URL, parse_rows
 )
 @click.option(
     "--since",
-    default="2025-09-01",
+    default=SCHOOL_YEAR_START.isoformat(),
     show_default=True,
-    help="Skip alerts that started before this date (YYYY-MM-DD).",
+    help="First school day to keep (YYYY-MM-DD); earlier alerts are skipped.",
 )
 def import_archive(path: str | None, since: str) -> None:
     if path:
@@ -34,7 +37,10 @@ def import_archive(path: str | None, since: str) -> None:
         resp = httpx.get(ARCHIVE_URL, timeout=120, follow_redirects=True)
         resp.raise_for_status()
         text = resp.content.decode("utf-8")
-    alerts = (a for a in parse_rows(io.StringIO(text)) if a.started_at >= since)
+    # Keep the day before too, so alerts still active on the first morning are not lost.
+    start = datetime.combine(date.fromisoformat(since) - timedelta(days=1), time(0), tzinfo=KYIV)
+    cutoff = start.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    alerts = (a for a in parse_rows(io.StringIO(text)) if a.started_at >= cutoff)
     conn = connect(current_app.config["DATABASE_PATH"])
     try:
         added = repo.insert_many(conn, alerts)

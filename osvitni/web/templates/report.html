@@ -124,8 +124,8 @@
           <button type="button" data-unit="months" aria-pressed="false">Місяці</button>
         </div>
       </div>
-      <div class="legend"><span><i style="background:#257de0"></i>Втрачено годин</span>
-        {% if view.gaps %}<span><i style="background:#c2c2c2"></i>Неповні дані (прогалина в архіві)</span>{% endif %}</div>
+      <div class="legend"><span><i style="background:var(--chart-series)"></i>Втрачено годин</span>
+        {% if view.gaps %}<span><i style="background:var(--chart-muted)"></i>Неповні дані (прогалина в архіві)</span>{% endif %}</div>
       <div class="chart-box"><canvas id="chart-lost" role="img" aria-label="Втрачені години за періодами"></canvas></div>
     </div>
     <div class="card">

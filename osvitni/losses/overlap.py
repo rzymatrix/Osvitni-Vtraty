@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from ..timetable.model import Lesson
-from .model import LessonLoss, LossReport, Occurrence, SubjectLoss
+from .model import DayTotal, LessonLoss, LossReport, Occurrence, SubjectLoss
 
 KYIV = ZoneInfo("Europe/Kyiv")
 Interval = tuple[datetime, datetime]
@@ -52,6 +52,7 @@ def lesson_interval_utc(lesson: Lesson, day: date) -> Interval:
 def compute_losses(
     lessons: list[Lesson], alerts: Iterable[Interval], first_day: date, last_day: date
 ) -> LossReport:
+    lessons = list(dict.fromkeys(lessons))  # an identical row listed twice is one lesson
     alerts = list(alerts)
     merged = merge_intervals(alerts)
     by_lesson = {
@@ -62,12 +63,22 @@ def compute_losses(
         for lesson in lessons
     }  # fmt: skip
     occurrences: list[Occurrence] = []
+    days: list[DayTotal] = []
     hit: set[int] = set()
     day = first_day
     while day <= last_day:
-        for lesson in lessons:
-            if lesson.weekday != day.weekday():
-                continue
+        todays = [lesson for lesson in lessons if lesson.weekday == day.weekday()]
+        if todays:
+            # Parallel groups share the class's time: count the union of lesson intervals once.
+            class_time = merge_intervals(lesson_interval_utc(lesson, day) for lesson in todays)
+            days.append(
+                DayTotal(
+                    day,
+                    round(sum((b - a).total_seconds() for a, b in class_time) / 60),
+                    sum(overlap_seconds(iv, merged) for iv in class_time) / 60,
+                )
+            )
+        for lesson in todays:
             row = by_lesson[lesson]
             lost = overlap_seconds(lesson_interval_utc(lesson, day), merged, hit) / 60
             occurrences.append(Occurrence(day, lesson.subject, lesson.minutes, lost))
@@ -91,7 +102,8 @@ def compute_losses(
         alerts_count=len(alerts),
         alerts_in_lessons=len(hit),
         occurrences=occurrences,
+        days=days,
     )
-    report.scheduled_minutes = sum(r.scheduled_minutes for r in report.lessons)
-    report.lost_minutes = sum(r.lost_minutes for r in report.lessons)
+    report.scheduled_minutes = sum(d.scheduled_minutes for d in days)
+    report.lost_minutes = sum(d.lost_minutes for d in days)
     return report

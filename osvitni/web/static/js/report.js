@@ -1,28 +1,55 @@
 // Report page: tabs, subject switcher, Chart.js charts (single-series bars, one axis each).
 (function () {
   var data = JSON.parse(document.getElementById("chart-data").textContent);
-  var BLUE = "#257de0", BLUE_HOVER = "#1b64be", GRAY = "#c2c2c2";
-  var INK_2 = "#666666", GRID = "#e7e7e7", AXIS = "#c2c2c2";
   var hasChart = typeof Chart !== "undefined";
   var fmt = new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 1 });
+  var charts = [];
+
+  // Colours come from CSS custom properties, so light and dark themes each get their own steps.
+  function palette() {
+    var cs = getComputedStyle(document.documentElement);
+    function v(name) { return cs.getPropertyValue(name).trim(); }
+    return {
+      series: v("--chart-series"), seriesHover: v("--chart-series-hover"), muted: v("--chart-muted"),
+      grid: v("--chart-grid"), axis: v("--chart-axis"), ink: v("--chart-ink"),
+      tooltipBg: v("--tooltip-bg"), tooltipInk: v("--tooltip-ink"),
+    };
+  }
+
+  function applyTheme(chart) {
+    var c = palette();
+    var incomplete = chart.$incomplete || [];
+    var ds = chart.data.datasets[0];
+    ds.backgroundColor = ds.data.map(function (_, i) { return incomplete[i] ? c.muted : c.series; });
+    ds.hoverBackgroundColor = ds.data.map(function (_, i) { return incomplete[i] ? c.muted : c.seriesHover; });
+    var o = chart.options;
+    o.scales.x.border.color = c.axis;
+    o.scales.x.ticks.color = c.ink;
+    o.scales.y.grid.color = c.grid;
+    o.scales.y.ticks.color = c.ink;
+    o.scales.y.title.color = c.ink;
+    o.plugins.tooltip.backgroundColor = c.tooltipBg;
+    o.plugins.tooltip.titleColor = c.tooltipInk;
+    o.plugins.tooltip.bodyColor = c.tooltipInk;
+    o.plugins.tooltip.borderColor = c.axis;
+  }
 
   if (hasChart) {
     Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-    Chart.defaults.color = INK_2;
   }
+  document.addEventListener("themechange", function () {
+    charts.forEach(function (ch) { applyTheme(ch); ch.update("none"); });
+  });
 
   function barChart(canvas, labels, values, opts) {
     opts = opts || {};
     var incomplete = opts.incomplete || [];
-    var colors = values.map(function (_, i) { return incomplete[i] ? GRAY : BLUE; });
-    return new Chart(canvas, {
+    var chart = new Chart(canvas, {
       type: "bar",
       data: {
         labels: labels,
         datasets: [{
           data: values,
-          backgroundColor: colors,
-          hoverBackgroundColor: colors.map(function (c) { return c === BLUE ? BLUE_HOVER : "#a8a8a8"; }),
           borderRadius: 4,
           borderSkipped: "start",
           maxBarThickness: 24,
@@ -37,10 +64,6 @@
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: "#ffffff",
-            titleColor: "#191919",
-            bodyColor: "#191919",
-            borderColor: "rgba(11,11,11,0.12)",
             borderWidth: 1,
             padding: 10,
             displayColors: false,
@@ -53,17 +76,28 @@
           },
         },
         scales: {
-          x: { grid: { display: false }, border: { color: AXIS }, ticks: { maxRotation: 0, autoSkip: true } },
+          x: { grid: { display: false }, border: {}, ticks: { maxRotation: 0, autoSkip: true } },
           y: {
             beginAtZero: true,
-            grid: { color: GRID },
+            grid: {},
             border: { display: false },
             ticks: { precision: 0 },
-            title: { display: !!opts.yTitle, text: opts.yTitle, color: INK_2 },
+            title: { display: !!opts.yTitle, text: opts.yTitle },
           },
         },
       },
     });
+    chart.$incomplete = incomplete;
+    applyTheme(chart);
+    chart.update("none");
+    charts.push(chart);
+    return chart;
+  }
+
+  function destroy(chart) {
+    if (!chart) return;
+    charts = charts.filter(function (c) { return c !== chart; });
+    chart.destroy();
   }
 
   // ---- tabs
@@ -125,8 +159,8 @@
   var lostChart, alertsChart;
   function drawPeriod(unit) {
     var d = data[unit];
-    if (lostChart) lostChart.destroy();
-    if (alertsChart) alertsChart.destroy();
+    destroy(lostChart);
+    destroy(alertsChart);
     lostChart = barChart(document.getElementById("chart-lost"), d.labels, d.lostHours,
       { unit: "год", yTitle: "годин", incomplete: d.incomplete });
     alertsChart = barChart(document.getElementById("chart-alerts"), d.labels, d.alerts,

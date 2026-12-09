@@ -51,3 +51,18 @@ def test_compute_losses_counts_each_weekday_occurrence():
     report = compute_losses(lessons, [], date(2026, 11, 30), date(2026, 12, 13))  # two Mondays
     assert report.lessons[0].occurrences == 2
     assert report.lost_minutes == 0
+
+
+def test_parallel_groups_count_once_for_the_class_but_separately_per_subject():
+    lessons = [
+        Lesson(0, time(8, 30), time(9, 15), "Англійська мова (1 група)"),
+        Lesson(0, time(8, 30), time(9, 15), "Англійська мова (2 група)"),
+    ]
+    alerts = [(utc(6, 45), utc(7, 0))]  # 15 min inside the 08:30–09:15 Kyiv slot
+    report = compute_losses(lessons, alerts, date(2026, 12, 7), date(2026, 12, 7))
+    assert report.scheduled_minutes == 45 and report.lost_minutes == 15  # class time, once
+    assert {s.subject: s.lost_minutes for s in report.subjects} == {
+        "Англійська мова (1 група)": 15,
+        "Англійська мова (2 група)": 15,
+    }
+    assert report.lessons_affected == 2

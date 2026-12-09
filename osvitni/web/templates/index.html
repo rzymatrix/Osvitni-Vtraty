@@ -50,7 +50,7 @@
       <section class="card">
         <div class="step-head">
           <span class="step-no">2</span>
-          <div><h2>Розклад уроків</h2><p>Файл Excel або CSV — списком уроків або звичайною сіткою «дні × уроки».</p></div>
+          <div><h2>Розклад уроків</h2><p>Файл Excel або CSV.</p></div>
         </div>
         <label class="dropzone" id="dropzone">
           <input type="file" name="timetable_file" id="timetable_file" accept=".xlsx,.csv,.txt">
@@ -60,25 +60,12 @@
         </label>
         <div class="row-actions">
           <a class="btn-ghost" href="{{ url_for('web.timetable_template') }}">{{ ui.icon("download", 16) }} Завантажити шаблон Excel</a>
-          <span class="muted" style="font-size:.85rem">Час уроків — місцевий (київський).</span>
         </div>
-        <details class="inline" {% if form.timetable %}open{% endif %}>
-          <summary>Немає файлу? Вставте розклад текстом</summary>
-          <textarea name="timetable" id="timetable" rows="7"
-            placeholder="Понеділок, 08:30, 09:15, Математика">{{ form.timetable }}</textarea>
-          <a href="#" id="fill-example" class="btn-ghost">Вставити приклад розкладу</a>
-        </details>
       </section>
     </div>
 
     <div class="submit-bar">
-      <details>
-        <summary>{{ ui.icon("calendar", 16) }} Період аналізу: <span id="period-label">{{ form.date_from }} — {{ form.date_to }}</span></summary>
-        <div class="grid">
-          <label>Від<input type="date" name="date_from" value="{{ form.date_from }}" required></label>
-          <label>До<input type="date" name="date_to" value="{{ form.date_to }}" required></label>
-        </div>
-      </details>
+      <span class="muted">{{ ui.icon("calendar", 16) }} Аналіз з початку навчального року — з {{ school_year_start }}</span>
       <button type="submit" class="btn-primary">Порахувати втрати {{ ui.icon("arrow") }}</button>
     </div>
   </form>
@@ -87,13 +74,12 @@
     <div><span class="ico">{{ ui.icon("pin", 20) }}</span><b>1. Обираєте район</b>
       <p>Беремо всі тривоги, що діяли у вашому районі або в усій області.</p></div>
     <div><span class="ico">{{ ui.icon("sheet", 20) }}</span><b>2. Завантажуєте розклад</b>
-      <p>Кожен урок повторюється щотижня протягом обраного періоду.</p></div>
+      <p>Кожен урок повторюється щотижня з початку навчального року.</p></div>
     <div><span class="ico">{{ ui.icon("chart", 20) }}</span><b>3. Отримуєте звіт</b>
       <p>Скільки хвилин кожного уроку припало на тривогу — за предметами й тижнями.</p></div>
   </section>
 
   <script id="regions-data" type="application/json">{{ regions | tojson }}</script>
-  <script id="example-data" type="application/json">{{ example | tojson }}</script>
 {% endif %}
 </div>
 {% endblock %}

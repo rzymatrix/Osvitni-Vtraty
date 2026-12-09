@@ -7,6 +7,10 @@ Two table layouts are accepted (from pasted text, CSV or an Excel sheet):
   An optional header row, blank rows and `#` comments are ignored.
 * **Grid** — the usual school layout: a header row with weekday names, the first column holds
   the lesson time range (`08:30–09:15`, optionally with a lesson number), cells hold subjects.
+
+A class split into groups lists each group as its own subject at the same time, e.g.
+`Англійська мова (1 група)` and `Англійська мова (2 група)` (in a grid: one cell, separated by
+`/` or a line break).
 """
 
 import re
@@ -87,9 +91,10 @@ def _parse_grid(rows: list[tuple[int, list[str]]], days: dict[int, int]) -> list
         if start is None or end is None or end <= start:
             raise TimetableError(f"Рядок {no}: некоректний час уроку «{cells[0]}».")
         for col, day in days.items():
-            subject = cells[col] if col < len(cells) else ""
-            if subject and subject not in ("-", "—"):
-                lessons.append(Lesson(day, start, end, subject))
+            cell = cells[col] if col < len(cells) else ""
+            for subject in re.split(r"\s*(?:/|\n)\s*", cell):  # one cell, several groups
+                if subject and subject not in ("-", "—"):
+                    lessons.append(Lesson(day, start, end, subject))
     return lessons
 
 
@@ -123,6 +128,7 @@ def parse_table(rows: Table) -> list[Lesson]:
         raise TimetableError("Розклад порожній — додайте хоча б один урок.")
     days = _grid_days(cleaned[0][1])
     lessons = _parse_grid(cleaned, days) if days else _parse_list(cleaned)
+    lessons = list(dict.fromkeys(lessons))  # drop exact duplicate rows
     if not lessons:
         raise TimetableError("У розкладі не знайдено жодного уроку.")
     return lessons
