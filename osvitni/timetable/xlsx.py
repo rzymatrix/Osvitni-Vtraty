@@ -45,35 +45,63 @@ def parse_xlsx(data: bytes) -> list[Lesson]:
 
 TEMPLATE_DAYS = ["Понеділок", "Вівторок", "Середа", "Четвер", "Пʼятниця"]
 EN_GROUPS = "Англійська мова (1 група) / Англійська мова (2 група)"
+WORK_SPLIT = "Технології (хл) / Технології (дв)"
 TEMPLATE_ROWS = [
     ("08:30–09:15", "Математика", "Українська мова", "Математика", EN_GROUPS, "Фізика"),
-    ("09:25–10:10", "Українська мова", "Математика(п) Інформатика(н)", "Фізика",
+    ("09:25–10:10", "Українська мова", "Математика (п) / Інформатика (н)", "Фізика",
      "Історія України", "Математика"),
     ("10:25–11:10", EN_GROUPS, "Біологія", "Хімія", "Математика", "Українська література"),
     ("11:30–12:15", "Історія України", "Фізкультура", "Українська література", "Географія",
-     "Інформатика(п) Мистецтво(н)"),
-    ("12:25–13:10", "Фізкультура", "Географія", "Біологія(н)", "Фізкультура", ""),
+     "Інформатика (п) / Мистецтво (н)"),
+    ("12:25–13:10", "Фізкультура", "Географія", "Біологія (н)", "Фізкультура", WORK_SPLIT),
+    ("13:20–14:05", "Хімія", "Інформатика", "Географія", "Біологія", "Фізкультура"),
+    ("14:15–15:00", "Мистецтво", "Хімія", "Основи здоровʼя", "Українська мова", ""),
+    ("15:15–16:00", "", "Зарубіжна література", "", "Мистецтво", ""),
 ]  # fmt: skip
 
-HELP_LINES = [
-    "Як заповнити розклад",
-    "",
-    "• Перша колонка — час уроку: коли починається і коли закінчується, наприклад 08:30–09:15.",
-    "• Далі — колонка на кожен день тижня; у клітинках — предмети: перший урок, під ним другий…",
-    "• Порожня клітинка — уроку немає. Рядки й дні можна додавати або прибирати.",
-    "",
-    "Групи",
-    "• Клас ділиться на групи? Запишіть обидві в одній клітинці через «/»:",
-    f"  {EN_GROUPS}",
-    "  Кожна група рахується як окремий предмет.",
-    "",
-    "Парні й непарні тижні",
-    "• Якщо урок є не щотижня, додайте позначку: (н) — непарний тиждень, (п) — парний.",
-    "  Наприклад: Математика(п) Інформатика(н) —",
-    "  математика на парних тижнях, інформатика на непарних.",
-    "• Навчальний рік починається з непарного тижня: тиждень 1 вересня — непарний.",
-    "• Урок без позначки — щотижня.",
-]
+HELP_TITLE = "Як заповнити розклад"
+HELP_SECTIONS = [
+    ("Основне", [
+        "1. Перша колонка — час уроку: початок і кінець, наприклад 08:30–09:15.",
+        "2. Далі — колонка на кожен день тижня.",
+        "    У клітинках — предмети: перший урок, під ним другий і так далі.",
+        "3. Порожня клітинка — уроку немає.",
+        "    Рядки (уроки) і колонки (наприклад, «Субота») можна додавати або прибирати.",
+        "4. Приклади в таблиці замініть своїм розкладом.",
+        "    Ця інструкція на розрахунок не впливає — її можна не видаляти.",
+    ]),
+    ("Кілька предметів в одній клітинці — через «/»", [
+        "Групи, хлопці й дівчата, парні й непарні тижні — усе пишемо через «/».",
+    ]),
+    ("Клас ділиться на групи", [
+        f"    {EN_GROUPS}",
+        "У звіті можна дивитися втрати 1 групи, 2 групи або обох разом.",
+    ]),
+    ("Хлопці й дівчата окремо — позначки (хл) і (дв)", [
+        f"    {WORK_SPLIT}",
+        "У звіті можна дивитися втрати хлопців, дівчат або разом.",
+    ]),
+    ("Парні й непарні тижні — позначки (п) і (н)", [
+        "    Математика (п) / Інформатика (н)",
+        "Навчальний рік починається з непарного тижня: тиждень 1 вересня — непарний.",
+        "Урок без позначки — щотижня. Позначки можна поєднувати:",
+        "    Фізкультура (хл)(п) / Фізкультура (дв)(н)",
+    ]),
+    ("Збереження", [
+        "Збережіть файл у форматі .xlsx і завантажте його на сайті.",
+    ]),
+]  # fmt: skip
+
+
+def _help_lines() -> list[tuple[str, bool]]:
+    """(text, is_heading) lines of the instructions; each short enough for one line."""
+    lines: list[tuple[str, bool]] = [(HELP_TITLE, True)]
+    for title, body in HELP_SECTIONS:
+        lines += [("", False), (title, True)] + [(line, False) for line in body]
+    return lines
+
+
+HELP_COL = "H"  # instructions sit to the right of the timetable; the parser ignores them
 
 
 def template_bytes() -> bytes:
@@ -90,7 +118,7 @@ def template_bytes() -> bytes:
         cell.font = Font(bold=True, color="FFFFFF")
         cell.fill = head_fill
         cell.alignment = Alignment(horizontal="center", vertical="center")
-    for row in ws.iter_rows(min_row=2):
+    for row in ws.iter_rows(min_row=2, max_row=len(TEMPLATE_ROWS) + 1):
         row[0].font = Font(bold=True)
         row[0].fill = time_fill
         row[0].alignment = Alignment(horizontal="center", vertical="center")
@@ -100,15 +128,27 @@ def template_bytes() -> bytes:
     ws.row_dimensions[1].height = 22
     ws.column_dimensions["A"].width = 14
     for col in "BCDEF":
-        ws.column_dimensions[col].width = 26
+        ws.column_dimensions[col].width = 31
+    ws.column_dimensions["G"].width = 3
     ws.freeze_panes = "B2"
 
-    help_ws = wb.create_sheet("Як заповнити")
-    for line in HELP_LINES:
-        help_ws.append([line])
-    for idx in (1, 7, 12):  # section titles
-        help_ws.cell(row=idx, column=1).font = Font(bold=True)
-    help_ws.column_dimensions["A"].width = 100
+    # Instructions on the same sheet, to the right of the timetable: plain text, one line per
+    # cell, no wrapping and no fill, so nothing gets clipped or looks painted over.
+    ws.column_dimensions[HELP_COL].width = 95
+    for idx, (text, heading) in enumerate(_help_lines(), start=1):
+        cell = ws[f"{HELP_COL}{idx}"]
+        cell.value = text or None
+        cell.font = Font(bold=heading, size=13 if idx == 1 else 11,
+                         color="1A5FB4" if heading else None)  # fmt: skip
+        cell.alignment = Alignment(vertical="center")
+
+    # ...and on its own sheet, for printing.
+    help_ws = wb.create_sheet("Інструкція")
+    for idx, (text, heading) in enumerate(_help_lines(), start=1):
+        cell = help_ws.cell(row=idx, column=1, value=text or None)
+        cell.font = Font(bold=heading, size=13 if idx == 1 else 11,
+                         color="1A5FB4" if heading else None)  # fmt: skip
+    help_ws.column_dimensions["A"].width = 95
 
     buf = io.BytesIO()
     wb.save(buf)

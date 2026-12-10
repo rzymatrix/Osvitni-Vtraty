@@ -117,3 +117,106 @@ def test_template_is_a_weekday_grid_with_groups_and_alternating_weeks():
     assert {"Англійська мова (1 група)", "Англійська мова (2 група)"} <= {
         lesson.subject for lesson in lessons
     }
+
+
+def test_boys_and_girls_marks_make_separate_subjects():
+    from osvitni.timetable.parse import split_cell
+
+    assert split_cell("Технології (хл) Технології (дв)") == [
+        ("Технології (хлопці)", None),
+        ("Технології (дівчата)", None),
+    ]
+    assert split_cell("Фізкультура (хл)(п) Фізкультура (ДВ) (н)") == [
+        ("Фізкультура (хлопці)", "even"),
+        ("Фізкультура (дівчата)", "odd"),
+    ]
+
+
+def test_lesson_group_and_sex_and_select():
+    from osvitni.timetable.model import Lesson, select
+
+    t1, t2 = time(8, 30), time(9, 15)
+    common = Lesson(0, t1, t2, "Математика")
+    g1 = Lesson(1, t1, t2, "Англійська мова (1 група)")
+    g2 = Lesson(1, t1, t2, "Англійська мова (2 група)")
+    boys = Lesson(2, t1, t2, "Технології (хлопці)")
+    girls = Lesson(2, t1, t2, "Технології (дівчата)")
+    lessons = [common, g1, g2, boys, girls]
+    assert (g1.group, g2.group, common.group, boys.sex, girls.sex) == (
+        "1",
+        "2",
+        None,
+        "boys",
+        "girls",
+    )
+    assert select(lessons) == lessons
+    assert select(lessons, group="2") == [common, g2, boys, girls]
+    assert select(lessons, sex="girls") == [common, g1, g2, girls]
+    assert select(lessons, group="1", sex="boys") == [common, g1, boys]
+
+
+def test_lessons_json_round_trip_and_validation():
+    from osvitni.timetable.parse import lessons_from_rows, lessons_to_rows
+
+    lessons = parse_timetable("Понеділок, 08:30, 09:15, Математика(п)")
+    assert lessons_from_rows(lessons_to_rows(lessons)) == lessons
+    for bad in ([], "x", [[9, "08:30", "09:15", "М", None]], [[0, "09:15", "08:30", "М", None]],
+                [[0, "08:30", "09:15", "М", "weekly"]]):  # fmt: skip
+        with pytest.raises(TimetableError):
+            lessons_from_rows(bad)
+
+
+def test_template_has_instructions_and_boys_girls_example():
+    import io
+
+    from openpyxl import load_workbook
+
+    from osvitni.timetable.xlsx import parse_xlsx, template_bytes
+
+    data = template_bytes()
+    ws = load_workbook(io.BytesIO(data)).worksheets[0]
+    notes = " ".join(str(c.value) for c in ws["H"] if c.value)
+    assert "Як заповнити" in notes and "(хл)" in notes and "(п)" in notes
+    assert "Математика (п) / Інформатика (н)" in notes
+    cells = [c.value for row in ws.iter_rows(max_col=6) for c in row if c.value]
+    marked = [v for v in cells if "(п)" in v or "(н)" in v or "(хл)" in v]
+    assert marked and all("/" in v for v in marked if v.count("(") > 1)
+    sexes = {lesson.sex for lesson in parse_xlsx(data)}
+    assert {"boys", "girls"} <= sexes
+
+
+def test_merge_parts_sums_groups_into_one_subject():
+    from osvitni.timetable.model import Lesson, merge_parts
+
+    t1, t2, t3 = time(8, 30), time(9, 15), time(10, 10)
+    lessons = [
+        Lesson(0, t1, t2, "Англійська мова (1 група)"),
+        Lesson(0, t1, t2, "Англійська мова (2 група)"),  # parallel: one lesson of the class
+        Lesson(1, t2, t3, "Англійська мова (2 група)"),  # different time: adds up
+        Lesson(2, t1, t2, "Технології (хлопці)", "even"),
+        Lesson(2, t1, t2, "Технології (дівчата)", "even"),
+    ]
+    assert merge_parts(lessons) == [
+        Lesson(0, t1, t2, "Англійська мова"),
+        Lesson(1, t2, t3, "Англійська мова"),
+        Lesson(2, t1, t2, "Технології", "even"),
+    ]
+    only_sexes = merge_parts(lessons, groups=False)
+    assert {x.subject for x in only_sexes} == {
+        "Англійська мова (1 група)",
+        "Англійська мова (2 група)",
+        "Технології",
+    }
+
+
+def test_slash_separated_marks():
+    from osvitni.timetable.parse import split_cell
+
+    assert split_cell("Математика (п) / Інформатика (н)") == [
+        ("Математика", "even"),
+        ("Інформатика", "odd"),
+    ]
+    assert split_cell("Технології (хл) / Технології (дв)") == [
+        ("Технології (хлопці)", None),
+        ("Технології (дівчата)", None),
+    ]

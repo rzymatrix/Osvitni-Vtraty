@@ -1,5 +1,6 @@
 """Web entry points: the form page and the loss report."""
 
+import json
 from datetime import date, datetime
 
 from flask import Blueprint, Response, render_template, request
@@ -10,8 +11,20 @@ from ..db import get_db
 from ..errors import ValidationError
 from ..losses import service as losses_service
 from ..losses.overlap import KYIV
-from ..timetable.model import PARITY_LABELS, WEEKDAY_NAMES
-from ..timetable.parse import TimetableError, parse_timetable
+from ..timetable.model import (
+    PARITY_LABELS,
+    SEX_LABELS,
+    WEEKDAY_NAMES,
+    base_subject,
+    merge_parts,
+    select,
+)
+from ..timetable.parse import (
+    TimetableError,
+    lessons_from_rows,
+    lessons_to_rows,
+    parse_timetable,
+)
 from ..timetable.xlsx import parse_xlsx, template_bytes
 
 bp = Blueprint("web", __name__, template_folder="templates", static_folder="static")
@@ -54,6 +67,9 @@ def index():
     return render_template("index.html", **_form_context())
 
 
+ALL = "all"  # report filter value: the whole class
+
+
 @bp.post("/report")
 def report():
     form = request.form.to_dict()
@@ -65,28 +81,78 @@ def report():
         regions = _form_context()["regions"]
         if raion not in regions.get(oblast, []):
             raise ValidationError("Оберіть область і район зі списку.")
-        lessons = _lessons_from(upload)
+        if form.get("lessons") and not (upload and upload.filename):
+            lessons = _lessons_from_json(form["lessons"])  # the report page re-requesting itself
+            source_name = form.get("source_name") or None
+        else:
+            lessons = _lessons_from(upload)
+            source_name = upload.filename
     except (ValidationError, TimetableError) as exc:
         return _form_error(form, str(exc))
+
+    # Which part of the class to show: group 1 / 2 and boys / girls, or everyone.
+    groups = sorted({x.group for x in lessons if x.group}, key=int)
+    sexes = [s for s in SEX_LABELS if any(x.sex == s for x in lessons)]
+    group = form.get("group") if form.get("group") in groups else ALL
+    sex = form.get("sex") if form.get("sex") in sexes else ALL
+    chosen = select(lessons, None if group == ALL else group, None if sex == ALL else sex)
+    # "Разом": the parts of the class are summed into one subject (e.g. one "Англійська мова").
+    chosen = merge_parts(chosen, groups=group == ALL, sexes=sex == ALL)
 
     # The analysis period is always the current school year so far.
     first, last = SCHOOL_YEAR_START, _today()
     view = losses_service.build_report(
-        get_db(), oblast, raion, lessons, first, last, datetime.now(KYIV)
+        get_db(), oblast, raion, chosen, first, last, datetime.now(KYIV)
     )
     return render_template(
         "report.html",
         oblast=oblast,
         raion=raion,
+        raion_value=form.get("raion", ""),
         first=first,
         last=last,
         view=view,
         report=view.report,
-        source_name=upload.filename if upload and upload.filename else None,
+        source_name=source_name,
+        lessons_json=json.dumps(lessons_to_rows(lessons), ensure_ascii=False),
+        filters={
+            "groups": groups,
+            "sexes": [(s, SEX_LABELS[s]) for s in sexes],
+            "group": group,
+            "sex": sex,
+        },
         chart_data=_chart_data(view),
+        state=_view_state(form, view.report.subjects),
         weekdays=WEEKDAY_NAMES,
         parity_labels=PARITY_LABELS,
     )
+
+
+TABS = ("tab-overview", "tab-subjects", "tab-period")
+
+
+def _view_state(form: dict, subjects) -> dict:
+    """Which tab / subject / week-or-month the page opens with, so that after a filter change the
+    user stays where they were (rendered by the server: no flash of the first tab)."""
+    tab = form.get("view_tab") if form.get("view_tab") in TABS else TABS[0]
+    unit = "months" if form.get("view_unit") == "months" else "weeks"
+    by_pct = sorted(subjects, key=lambda x: x.percent, reverse=True)
+    wanted = form.get("view_subject", "")
+    names = [x.subject for x in by_pct]
+    subject = next((n for n in names if n == wanted), None) or next(
+        (n for n in names if wanted and base_subject(n) == base_subject(wanted)), None
+    )
+    return {"tab": tab, "unit": unit, "subject": subject or (names[0] if names else None)}
+
+
+def _lessons_from_json(text: str):
+    if len(text) > MAX_TIMETABLE_BYTES:
+        raise ValidationError("Розклад завеликий — завантажте файл ще раз.")
+    try:
+        rows = json.loads(text)
+    except ValueError as exc:
+        raise ValidationError("Не вдалося прочитати розклад — завантажте файл ще раз.") from exc
+    return lessons_from_rows(rows)
 
 
 def _lessons_from(upload):

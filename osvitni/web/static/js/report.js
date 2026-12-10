@@ -176,6 +176,23 @@
     });
   }
 
+  // ---- group / boys-girls filter: re-request the report for the chosen part of the class
+  // The open tab, subject and week/month choice go along with the request; the server renders
+  // the new page already on them (no flash of the first tab).
+  var filters = document.getElementById("filters");
+  if (filters) {
+    filters.addEventListener("change", function () {
+      var tab = tabs.filter(function (t) { return t.getAttribute("aria-selected") === "true"; })[0];
+      var subj = document.querySelector("[data-subject-panel]:not([hidden])");
+      var unit = document.querySelector('[data-unit][aria-pressed="true"]');
+      if (tab) filters.elements.view_tab.value = tab.id;
+      if (subj) filters.elements.view_subject.value = subj.dataset.name;
+      if (unit) filters.elements.view_unit.value = unit.dataset.unit;
+      filters.classList.add("busy");
+      filters.submit();
+    });
+  }
+
   // ---- period
   var lostChart, alertsChart;
   function drawPeriod(unit) {
@@ -196,4 +213,20 @@
   document.querySelectorAll("[data-unit]").forEach(function (b) {
     b.addEventListener("click", function () { drawPeriod(b.dataset.unit); });
   });
+
+  // ---- the page may open on any tab (kept across a filter change): draw its charts now
+  (function initial() {
+    if (!hasChart) return;
+    var tab = tabs.filter(function (t) { return t.getAttribute("aria-selected") === "true"; })[0];
+    if (!tab || tab.id === "tab-overview") return;
+    if (tab.id === "tab-subjects") {
+      shown.subjects = true;
+      var panel = document.querySelector("[data-subject-panel]:not([hidden])");
+      showSubject(panel ? panel.dataset.subjectPanel : 0);
+    } else {
+      shown.period = true;
+      var unit = document.querySelector('[data-unit][aria-pressed="true"]');
+      drawPeriod(unit ? unit.dataset.unit : "weeks");
+    }
+  })();
 })();

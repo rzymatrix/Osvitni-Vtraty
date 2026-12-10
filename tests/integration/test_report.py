@@ -95,7 +95,7 @@ def test_template_download_is_a_parseable_workbook(client):
     resp = client.get("/template.xlsx")
     assert resp.status_code == 200
     assert "spreadsheetml" in resp.headers["Content-Type"]
-    assert len(parse_xlsx(resp.data)) == 28
+    assert len(parse_xlsx(resp.data)) == 41
 
 
 def test_report_accepts_excel_grid_upload(app, client):
@@ -155,3 +155,52 @@ def test_home_page_has_no_text_paste_or_period_picker(client):
     assert 'name="date_from"' not in html
     assert "київський" not in html
     assert "theme-toggle" in html
+
+
+def test_report_filters_groups_and_sexes_without_reupload(app, client):
+    import json
+    import re
+    from html import unescape
+
+    conn = connect(app.config["DATABASE_PATH"])
+    try:
+        repo.insert_many(conn, parse_rows(CSV.splitlines()))
+    finally:
+        conn.close()
+    timetable = (
+        "Понеділок, 08:30, 09:15, Англійська мова (1 група) / Англійська мова (2 група)\n"
+        "Понеділок, 09:25, 10:10, Технології (хл) Технології (дв)\n"
+    )
+    base = {"oblast": "Тестова область", "raion": "Тестовий район"}
+    resp = client.post("/report", data={**base, "timetable_file": _csv_file(timetable)},
+                       content_type="multipart/form-data")  # fmt: skip
+    html = resp.get_data(as_text=True)
+    assert resp.status_code == 200
+    assert 'name="group" value="1"' in html and 'name="sex" value="girls"' in html
+    # "Разом" by default: groups and boys/girls are summed into one subject each
+    assert "<span>Англійська мова</span>" in html and "<span>Технології</span>" in html
+    assert "(1 група)</span>" not in html and "(хлопці)</span>" not in html
+    lessons = unescape(re.search(r'name="lessons" value="([^"]*)"', html).group(1))
+    assert len(json.loads(lessons)) == 4
+
+    resp = client.post("/report", data={**base, "lessons": lessons, "group": "2", "sex": "boys"})
+    html = resp.get_data(as_text=True)
+    assert resp.status_code == 200
+    assert "Англійська мова (2 група)" in html and "Технології (хлопці)" in html
+    assert "Англійська мова (1 група)</span>" not in html
+    assert "Технології (дівчата)</span>" not in html
+    assert 'value="2" checked' in html
+
+    # the page reopens on the tab / subject the user was on (rendered by the server)
+    resp = client.post("/report", data={**base, "lessons": lessons, "group": "all",
+                                        "view_tab": "tab-subjects",
+                                        "view_subject": "Англійська мова (2 група)",
+                                        "view_unit": "months"})  # fmt: skip
+    html = resp.get_data(as_text=True)
+    assert 'id="tab-subjects" aria-controls="panel-subjects" aria-selected="true"' in html
+    assert 'id="panel-overview" aria-labelledby="tab-overview" hidden' in html
+    assert 'data-name="Англійська мова" >' in html  # merged subject is the open one
+    assert 'data-unit="months" aria-pressed="true"' in html
+
+    bad = client.post("/report", data={**base, "lessons": "[[1]]"})
+    assert bad.status_code == 400

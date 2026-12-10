@@ -14,6 +14,40 @@
       <span class="chip">{{ ui.icon("calendar", 15) }} <b>{{ first.strftime('%d.%m.%Y') }} — {{ last.strftime('%d.%m.%Y') }}</b></span>
       <span class="chip">{{ ui.icon("sheet", 15) }} {% if source_name %}<b>{{ source_name }}</b> · {% endif %}{{ r.subjects|length }} предметів, {{ ui.num(r.lessons | sum(attribute='per_week')) }} уроків на тиждень</span>
     </div>
+    {% if filters.groups or filters.sexes %}
+    <form class="filters" method="post" action="{{ url_for('web.report') }}" id="filters">
+      <input type="hidden" name="oblast" value="{{ oblast }}">
+      <input type="hidden" name="raion" value="{{ raion_value }}">
+      <input type="hidden" name="source_name" value="{{ source_name or '' }}">
+      <input type="hidden" name="lessons" value="{{ lessons_json }}">
+      <input type="hidden" name="view_tab" value="{{ state.tab }}">
+      <input type="hidden" name="view_subject" value="{{ state.subject or '' }}">
+      <input type="hidden" name="view_unit" value="{{ state.unit }}">
+      {% if filters.groups %}
+      <div class="filter">
+        <span class="filter-label">Групи</span>
+        <div class="seg" role="radiogroup" aria-label="Групи">
+          {% for g in filters.groups %}
+          <label><input type="radio" name="group" value="{{ g }}" {% if filters.group == g %}checked{% endif %}>{{ g }} група</label>
+          {% endfor %}
+          <label><input type="radio" name="group" value="all" {% if filters.group == 'all' %}checked{% endif %}>{% if filters.groups|length == 2 %}Обидві разом{% else %}Усі разом{% endif %}</label>
+        </div>
+      </div>
+      {% endif %}
+      {% if filters.sexes %}
+      <div class="filter">
+        <span class="filter-label">Хлопці / дівчата</span>
+        <div class="seg" role="radiogroup" aria-label="Хлопці чи дівчата">
+          {% for key, label in filters.sexes %}
+          <label><input type="radio" name="sex" value="{{ key }}" {% if filters.sex == key %}checked{% endif %}>{{ label }}</label>
+          {% endfor %}
+          <label><input type="radio" name="sex" value="all" {% if filters.sex == 'all' %}checked{% endif %}>Разом</label>
+        </div>
+      </div>
+      {% endif %}
+      <noscript><button type="submit">Показати</button></noscript>
+    </form>
+    {% endif %}
   </section>
 
   {% if view.gaps %}
@@ -24,13 +58,13 @@
   {% endif %}
 
   <div class="tabs" role="tablist" aria-label="Розділи звіту">
-    <button role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true">Загальна статистика</button>
-    <button role="tab" id="tab-subjects" aria-controls="panel-subjects" aria-selected="false" tabindex="-1">Предмети</button>
-    <button role="tab" id="tab-period" aria-controls="panel-period" aria-selected="false" tabindex="-1">За періодом</button>
+    <button role="tab" id="tab-overview" aria-controls="panel-overview" {% if state.tab == "tab-overview" %}aria-selected="true"{% else %}aria-selected="false" tabindex="-1"{% endif %}>Загальна статистика</button>
+    <button role="tab" id="tab-subjects" aria-controls="panel-subjects" {% if state.tab == "tab-subjects" %}aria-selected="true"{% else %}aria-selected="false" tabindex="-1"{% endif %}>Предмети</button>
+    <button role="tab" id="tab-period" aria-controls="panel-period" {% if state.tab == "tab-period" %}aria-selected="true"{% else %}aria-selected="false" tabindex="-1"{% endif %}>За періодом</button>
   </div>
 
   {# ------------------------------------------------------------ overview #}
-  <section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
+  <section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" {% if state.tab != "tab-overview" %}hidden{% endif %}>
     <div class="overview">
       <div class="card hero-figure">
         <div class="label">Втрачено навчального часу</div>
@@ -67,7 +101,7 @@
   </section>
 
   {# ------------------------------------------------------------ subjects #}
-  <section role="tabpanel" id="panel-subjects" aria-labelledby="tab-subjects" hidden>
+  <section role="tabpanel" id="panel-subjects" aria-labelledby="tab-subjects" {% if state.tab != "tab-subjects" %}hidden{% endif %}>
     {% set by_pct = r.subjects | sort(attribute="percent", reverse=true) %}
     <div class="subjects-layout">
       <nav class="card subject-nav" aria-label="Предмети">
@@ -76,13 +110,13 @@
         </div>
         <p class="subject-empty" id="subject-empty" hidden>Нічого не знайдено</p>
         {% for s in by_pct %}
-        <button type="button" data-subject="{{ loop.index0 }}" data-name="{{ s.subject | lower }}" {% if loop.first %}aria-current="true"{% endif %}>
+        <button type="button" data-subject="{{ loop.index0 }}" data-name="{{ s.subject | lower }}" {% if s.subject == state.subject %}aria-current="true"{% endif %}>
           <span>{{ s.subject }}</span><span>{{ ui.pct(s.percent) }}%</span></button>
         {% endfor %}
       </nav>
       <div>
         {% for s in by_pct %}
-        <article class="card subject-panel" data-subject-panel="{{ loop.index0 }}" data-name="{{ s.subject }}" {% if not loop.first %}hidden{% endif %}>
+        <article class="card subject-panel" data-subject-panel="{{ loop.index0 }}" data-name="{{ s.subject }}" {% if s.subject != state.subject %}hidden{% endif %}>
           <h2>{{ s.subject }}</h2>
           {% set lessons = r.lessons | selectattr("subject", "equalto", s.subject) | list %}
           <div class="tiles">
@@ -120,13 +154,13 @@
   </section>
 
   {# ------------------------------------------------------------ period #}
-  <section role="tabpanel" id="panel-period" aria-labelledby="tab-period" hidden>
+  <section role="tabpanel" id="panel-period" aria-labelledby="tab-period" {% if state.tab != "tab-period" %}hidden{% endif %}>
     <div class="card">
       <div class="card-head">
         <div><h2>Втрачено годин навчання</h2><p class="card-sub" style="margin:0">Сума по всіх уроках розкладу</p></div>
         <div class="seg" aria-label="Групування">
-          <button type="button" data-unit="weeks" aria-pressed="true">Тижні</button>
-          <button type="button" data-unit="months" aria-pressed="false">Місяці</button>
+          <button type="button" data-unit="weeks" aria-pressed="{{ 'true' if state.unit == 'weeks' else 'false' }}">Тижні</button>
+          <button type="button" data-unit="months" aria-pressed="{{ 'true' if state.unit == 'months' else 'false' }}">Місяці</button>
         </div>
       </div>
       <div class="legend"><span><i style="background:var(--chart-series)"></i>Втрачено годин</span>
@@ -141,7 +175,7 @@
     <div class="card">
       <h2>Таблиця за періодами</h2>
       {% for unit, items in [("weeks", view.weeks), ("months", view.months)] %}
-      <div class="table-wrap" data-unit-table="{{ unit }}" {% if unit == "months" %}hidden{% endif %}><table class="data">
+      <div class="table-wrap" data-unit-table="{{ unit }}" {% if unit != state.unit %}hidden{% endif %}><table class="data">
         <thead><tr><th>{{ "Тиждень" if unit == "weeks" else "Місяць" }}</th><th class="n">Заплановано, год</th><th class="n">Втрачено, год</th><th class="n">Частка, %</th><th class="n">Тривог</th><th></th></tr></thead>
         <tbody>{% for b in items %}
           <tr {% if b.incomplete %}class="incomplete"{% endif %}><td class="num">{{ b.label }}</td><td class="n">{{ ui.hours(b.scheduled_minutes) }}</td>
@@ -157,7 +191,9 @@
     області; для міст без районів, як Київ, — у всьому місті) діє повітряна тривога; накладені тривоги не
     рахуються двічі. Тривоги лише на рівні громади не враховано. Канікули й свята поки не враховано —
     урок вважається проведеним у кожен відповідний день тижня періоду (уроки з позначкою (п) / (н) — лише
-    на парних / непарних тижнях; тиждень 1 вересня — непарний).</p>
+    на парних / непарних тижнях; тиждень 1 вересня — непарний). Для однієї групи (або лише хлопців чи
+    дівчат) враховано спільні уроки класу та уроки саме цієї частини класу; «разом» — уроки груп (хлопців і
+    дівчат) обʼєднано в один предмет: паралельні уроки рахуються один раз, уроки в різний час — додаються.</p>
 </div>
 <script id="chart-data" type="application/json">{{ chart_data | tojson }}</script>
 {% endblock %}

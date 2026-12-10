@@ -249,6 +249,14 @@ details.inline textarea { font-family: ui-monospace, Consolas, monospace; font-s
 .seg { display: inline-flex; padding: 0.2rem; background: var(--surface-3); border-radius: 10px; gap: 0.2rem; }
 .seg button { all: unset; cursor: pointer; padding: 0.35rem 0.9rem; border-radius: 8px; font-size: 0.88rem; font-weight: 600; color: var(--ink-2); }
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12); }
+.seg label { position: relative; cursor: pointer; padding: 0.35rem 0.9rem; border-radius: 8px; font-size: 0.88rem; font-weight: 600; color: var(--ink-2); margin: 0; white-space: nowrap; }
+.seg label input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12); }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--accent); }
+.filters { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; margin: 1rem 0 0; }
+.filter { display: flex; align-items: center; gap: 0.6rem; }
+.filters.busy { opacity: 0.6; pointer-events: none; }
+.filter-label { font-size: 0.88rem; color: var(--ink-2); }
 .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
 .legend { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.82rem; color: var(--ink-2); margin-top: 0.5rem; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 0.35rem; }

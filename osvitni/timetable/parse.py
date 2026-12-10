@@ -13,13 +13,18 @@ A class split into groups lists each group as its own subject at the same time, 
 `/` or a line break).
 
 Alternating weeks: mark a subject with `(п)` for even (парний) or `(н)` for odd (непарний)
-weeks, e.g. `Математика(п) Інформатика(н)` in one cell. The school year starts on an odd week.
+weeks, e.g. `Математика (п) / Інформатика (н)` in one cell. The school year starts on an odd week.
+
+Boys / girls: `Трудове навчання (хл) / Трудове навчання (дв)` — each becomes its own subject,
+"Трудове навчання (хлопці)" and "Трудове навчання (дівчата)". Marks combine:
+`Фізкультура (хл)(п)`. `/` is the documented separator; space-separated marked subjects
+are still accepted.
 """
 
 import re
 from datetime import time
 
-from .model import EVEN, ODD, Lesson
+from .model import BOYS, EVEN, GIRLS, ODD, SEX_SUFFIX, Lesson
 
 _DAYS = {
     "понеділок": 0, "пн": 0, "monday": 0, "mon": 0,
@@ -59,23 +64,44 @@ _LIST_EXAMPLE = "Приклад: Понеділок | 08:30 | 09:15 | Матем
 
 Table = list[list[str]]
 
-_PARITY = re.compile(r"\s*(.+?)\s*\(\s*(п|н|парн\w*|непарн\w*)\s*\)", re.IGNORECASE)
+_MARK = re.compile(r"\(\s*(п|н|парн\w*|непарн\w*|хл\w*|дв|дівч\w*)\s*\)", re.IGNORECASE)
+
+
+def _apply_mark(entry: dict, mark: str) -> None:
+    mark = mark.lower()
+    if mark.startswith("хл"):
+        entry["sex"] = BOYS
+    elif mark == "дв" or mark.startswith("дівч"):
+        entry["sex"] = GIRLS
+    else:
+        entry["parity"] = ODD if mark.startswith("н") else EVEN
 
 
 def split_cell(cell: str) -> list[tuple[str, str | None]]:
-    """One timetable cell -> [(subject, parity)]: groups split on `/` or a line break,
-    `(п)` / `(н)` mark even / odd weeks; text without a mark is taught every week."""
-    out: list[tuple[str, str | None]] = []
+    """One timetable cell -> [(subject, parity)]: groups split on `/` or a line break;
+    `(п)` / `(н)` mark even / odd weeks, `(хл)` / `(дв)` boys / girls (the subject name then
+    ends with "(хлопці)" / "(дівчата)"). Text without a mark is for everyone, every week."""
+    entries: list[dict] = []
     for part in re.split(r"\s*(?:/|\n)\s*", cell):
-        pos = 0
-        for m in _PARITY.finditer(part):
-            parity = ODD if m.group(2).lower().startswith("н") else EVEN
-            out.append((m.group(1).strip(" ,;"), parity))
+        pos, current = 0, None
+        for m in _MARK.finditer(part):
+            text = part[pos : m.start()].strip(" ,;")
+            if text:  # a new subject; marks right after it (and after each other) belong to it
+                current = {"name": text, "parity": None, "sex": None}
+                entries.append(current)
+            if current is not None:
+                _apply_mark(current, m.group(1))
             pos = m.end()
         rest = part[pos:].strip(" ,;")
         if rest:
-            out.append((rest, None))
-    return [(s, p) for s, p in out if s and s not in ("-", "—")]
+            entries.append({"name": rest, "parity": None, "sex": None})
+    out = []
+    for e in entries:
+        if not e["name"] or e["name"] in ("-", "—"):
+            continue
+        name = f"{e['name']} {SEX_SUFFIX[e['sex']]}" if e["sex"] else e["name"]
+        out.append((name, e["parity"]))
+    return out
 
 
 def _clean(rows: Table) -> list[tuple[int, list[str]]]:
@@ -158,3 +184,34 @@ def parse_table(rows: Table) -> list[Lesson]:
 def parse_timetable(text: str) -> list[Lesson]:
     """Parse pasted text / CSV: cells separated by `,` `;` or tab."""
     return parse_table([re.split(r"[;,\t]", line) for line in text.splitlines()])
+
+
+def lessons_to_rows(lessons: list[Lesson]) -> list[list]:
+    """Compact JSON-able form, so the report page can re-request itself without a re-upload."""
+    return [
+        [x.weekday, x.start.strftime("%H:%M"), x.end.strftime("%H:%M"), x.subject, x.parity]
+        for x in lessons
+    ]
+
+
+def lessons_from_rows(rows) -> list[Lesson]:
+    """Inverse of `lessons_to_rows`; the data comes back from the browser, so check it all."""
+    bad = TimetableError("Не вдалося прочитати розклад — завантажте файл ще раз.")
+    if not isinstance(rows, list) or not rows or len(rows) > 500:
+        raise bad
+    lessons = []
+    for row in rows:
+        if not (isinstance(row, list) and len(row) == 5):
+            raise bad
+        day, start, end, subject, parity = row
+        start = _time(start) if isinstance(start, str) else None
+        end = _time(end) if isinstance(end, str) else None
+        if (
+            not isinstance(day, int) or not 0 <= day <= 6
+            or start is None or end is None or end <= start
+            or not isinstance(subject, str) or not 0 < len(subject) <= 200
+            or parity not in (None, ODD, EVEN)
+        ):  # fmt: skip
+            raise bad
+        lessons.append(Lesson(day, start, end, subject, parity))
+    return list(dict.fromkeys(lessons))
