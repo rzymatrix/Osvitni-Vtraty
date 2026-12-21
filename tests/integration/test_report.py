@@ -27,7 +27,7 @@ def test_import_is_idempotent_and_report_renders(app, client):
     finally:
         conn.close()
 
-    page = client.get("/").get_data(as_text=True)
+    page = client.get("/upload").get_data(as_text=True)
     assert "Тестова область" in page
 
     resp = client.post(
@@ -150,7 +150,7 @@ def test_missing_file_asks_for_upload(app, client):
 
 
 def test_home_page_has_no_text_paste_or_period_picker(client):
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/upload").get_data(as_text=True)
     assert 'name="timetable"' not in html
     assert 'name="date_from"' not in html
     assert "київський" not in html
@@ -204,3 +204,70 @@ def test_report_filters_groups_and_sexes_without_reupload(app, client):
 
     bad = client.post("/report", data={**base, "lessons": "[[1]]"})
     assert bad.status_code == 400
+
+
+def test_kyiv_city_and_kyiv_oblast_alerts_do_not_mix(app, client):
+    """м. Київ is its own region: Kyiv-oblast alerts don't count for the city, and back."""
+    csv = (
+        "oblast,raion,hromada,level,started_at,finished_at,source,alert_level,alert_level_source\n"
+        "м. Київ,,,oblast,2026-12-07 06:40:00+00:00,2026-12-07 06:50:00+00:00,official,,\n"
+        "Київська область,,,oblast,2026-12-07 06:30:00+00:00,2026-12-07 07:15:00+00:00,official,,\n"
+        "Київська область,Бучанський район,,raion,2026-12-07 06:30:00+00:00,2026-12-07 07:15:00+00:00,official,,\n"
+        "Київська область,Броварський район,,raion,2026-12-07 06:35:00+00:00,2026-12-07 06:50:00+00:00,official,,\n"
+    )
+    conn = connect(app.config["DATABASE_PATH"])
+    try:
+        repo.insert_many(conn, parse_rows(csv.splitlines()))
+        day = ("2026-12-07T00:00:00Z", "2026-12-08T00:00:00Z")
+        city = repo.alerts_for_raion(conn, "м. Київ", "", *day)
+        brovary = repo.alerts_for_raion(conn, "Київська область", "Броварський район", *day)
+    finally:
+        conn.close()
+    assert city == [("2026-12-07T06:40:00Z", "2026-12-07T06:50:00Z")]
+    # Brovary: its own raion alert + the whole-oblast one, never the city's
+    assert sorted(brovary) == [
+        ("2026-12-07T06:30:00Z", "2026-12-07T07:15:00Z"),
+        ("2026-12-07T06:35:00Z", "2026-12-07T06:50:00Z"),
+    ]
+
+    lesson = _csv_file("Понеділок, 08:30, 09:15, Математика")  # 06:30–07:15 UTC on 07.12
+    resp = client.post(
+        "/report",
+        data={"oblast": "м. Київ", "raion": "__whole__", "timetable_file": lesson},
+        content_type="multipart/form-data",
+    )
+    assert '"lostHours": [0.17]' in resp.get_data(as_text=True)  # 10 city minutes only
+
+
+def test_period_block_gets_daily_data_and_keeps_the_chosen_range(app, client):
+    import json
+    import re
+
+    conn = connect(app.config["DATABASE_PATH"])
+    try:
+        repo.insert_many(conn, parse_rows(CSV.splitlines()))
+    finally:
+        conn.close()
+    base = {"oblast": "Тестова область", "raion": "Тестовий район"}
+    resp = client.post(
+        "/report",
+        data={**base, "view_period": "range|2026-12-01|2026-12-08",
+              "timetable_file": _csv_file("Понеділок, 08:30, 09:15, Математика")},
+        content_type="multipart/form-data",
+    )  # fmt: skip
+    html = resp.get_data(as_text=True)
+    data = json.loads(
+        re.search(r'id="chart-data" type="application/json">(.*?)</script>', html).group(1)
+    )
+    monday = [d for d in data["daily"]["days"] if d[0] == "2026-12-07"]
+    assert monday == [["2026-12-07", 45, 20.0]]
+    assert data["daily"]["lessons"]["2026-12-07"] == [["08:30", "Математика", 45, 20.0]]
+    assert 'data-state="range|2026-12-01|2026-12-08"' in html
+
+    bad = client.post(
+        "/report",
+        data={**base, "view_period": '"><script>',
+              "timetable_file": _csv_file("Понеділок, 08:30, 09:15, Математика")},
+        content_type="multipart/form-data",
+    )  # fmt: skip
+    assert 'data-state=""' in bad.get_data(as_text=True)

@@ -100,7 +100,11 @@ def compute_losses(
         for lesson in todays:
             row = by_lesson[lesson]
             lost = overlap_seconds(lesson_interval_utc(lesson, day), merged, hit) / 60
-            occurrences.append(Occurrence(day, lesson.subject, lesson.minutes, lost))
+            occurrences.append(
+                Occurrence(
+                    day, lesson.subject, lesson.minutes, lost, lesson.start.strftime("%H:%M")
+                )
+            )
             row.occurrences += 1
             row.scheduled_minutes += lesson.minutes
             row.lost_minutes += lost

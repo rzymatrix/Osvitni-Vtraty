@@ -204,10 +204,15 @@ details.inline textarea { font-family: ui-monospace, Consolas, monospace; font-s
 .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [role="tabpanel"][hidden] { display: none; }
 
-.overview { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start; }
+.overview { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: stretch; }
+/* both cards share top and bottom edges: heading on top, tiles / link pinned to the bottom */
+.overview > .card { display: flex; flex-direction: column; }
+.overview .hero-figure .tiles { margin-top: auto !important; padding-top: 1rem; }
+.overview .top-list { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+.overview .top-more { margin: 1rem 0 0; }
 .overview .card + .card { margin-top: 0; }
 .hero-figure { display: flex; flex-direction: column; }
-.hero-figure .label { color: var(--ink-2); font-weight: 600; font-size: 0.95rem; }
+.hero-figure .label { color: var(--ink); font-weight: 700; font-size: 1.15rem; line-height: 1.3; margin-bottom: 0.25rem; }
 .hero-figure .value { font-size: 3.6rem; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; margin: 0.35rem 0; }
 .hero-figure .value small { font-size: 1.4rem; font-weight: 600; color: var(--ink-2); margin-left: 0.25rem; }
 .meter { height: 8px; border-radius: 999px; background: var(--accent-100); overflow: hidden; margin: 0.9rem 0 0.5rem; }
@@ -444,3 +449,19 @@ body.landing .wrap { max-width: 1200px; padding: 0 1.5rem; }
 .landing-card .dropzone { flex: 1; }
 .landing-intro .eyebrow { align-self: flex-start; }
 .badge.parity { background: var(--accent-50); color: var(--accent-600); border-color: var(--accent-100); margin-left: 0.35rem; font-weight: 600; }
+
+.nowrap { white-space: nowrap; }
+
+/* "За періодом": range picker for the lost-time chart */
+.range-pick { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; margin-top: 0.9rem; }
+.range-pick:not(:has(> :not([hidden]))) { display: none; }
+.range-pick label { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.9rem; color: var(--ink-2); }
+.range-pick [hidden] { display: none !important; }
+.range-pair { display: inline-flex; gap: 1rem; flex-wrap: wrap; }
+.range-pick input, .range-pick select { margin: 0; width: auto; padding: 0.35rem 0.6rem; height: auto; font-size: 0.9rem; }
+.range-pick select { padding-right: 2.4rem; background-position: center right 0.7rem; min-width: 10rem; }
+.range-summary { margin: 0.9rem 0 0; font-size: 0.95rem; color: var(--ink-2); }
+.range-summary:empty { display: none; }
+.range-summary strong { color: var(--ink); }
+.chart-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; color: var(--ink-3); text-align: center; }
+.chart-empty[hidden] { display: none; }

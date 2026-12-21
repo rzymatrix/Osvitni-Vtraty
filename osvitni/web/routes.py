@@ -1,6 +1,7 @@
 """Web entry points: the form page and the loss report."""
 
 import json
+import re
 from datetime import date, datetime
 
 from flask import Blueprint, Response, render_template, request
@@ -63,7 +64,14 @@ def _form_context(form: dict | None = None, error: str | None = None) -> dict:
 
 
 @bp.get("/")
+def dashboard():
+    """The whole school: the page itself; its numbers come from /api."""
+    return render_template("dashboard.html")
+
+
+@bp.get("/upload")
 def index():
+    """A report for one class from the visitor's own file."""
     return render_template("index.html", **_form_context())
 
 
@@ -129,6 +137,8 @@ def report():
 
 
 TABS = ("tab-overview", "tab-subjects", "tab-period")
+# The "За періодом" range picker: mode plus up to two ISO dates, e.g. "range|2026-11-02|2026-11-20".
+PERIOD_STATE = re.compile(r"(last5|day|week|range|year)(\|\d{4}-\d{2}-\d{2}){0,2}")
 
 
 def _view_state(form: dict, subjects) -> dict:
@@ -142,7 +152,15 @@ def _view_state(form: dict, subjects) -> dict:
     subject = next((n for n in names if n == wanted), None) or next(
         (n for n in names if wanted and base_subject(n) == base_subject(wanted)), None
     )
-    return {"tab": tab, "unit": unit, "subject": subject or (names[0] if names else None)}
+    period = form.get("view_period", "")
+    if not PERIOD_STATE.fullmatch(period):
+        period = ""
+    return {
+        "tab": tab,
+        "unit": unit,
+        "subject": subject or (names[0] if names else None),
+        "period": period,
+    }
 
 
 def _lessons_from_json(text: str):
@@ -189,12 +207,25 @@ def _chart_data(view) -> dict:
             "incomplete": [b.incomplete for b in items],
         }
 
+    lessons_by_day: dict[str, list] = {}
+    for o in sorted(r.occurrences, key=lambda o: (o.day, o.start, o.subject)):
+        lessons_by_day.setdefault(o.day.isoformat(), []).append(
+            [o.start, o.subject, o.scheduled_minutes, round(o.lost_minutes, 1)]
+        )
     top = sorted(r.subjects, key=lambda s: s.percent, reverse=True)[:5]
     return {
         "top": {
             "labels": [s.subject for s in top],
             "percent": _round([s.percent for s in top]),
             "lostHours": _round([s.lost_minutes / 60 for s in top], 2),
+        },
+        "daily": {
+            # school days only (days with lessons), oldest first; minutes
+            "days": [
+                [d.day.isoformat(), d.scheduled_minutes, round(d.lost_minutes, 1)] for d in r.days
+            ],  # fmt: skip
+            "lessons": lessons_by_day,
+            "gaps": [[a.isoformat(), b.isoformat()] for a, b in view.gaps],
         },
         "weeks": buckets(view.weeks),
         "months": buckets(view.months),

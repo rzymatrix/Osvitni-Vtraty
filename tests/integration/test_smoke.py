@@ -17,8 +17,8 @@ def test_unknown_api_route_returns_json_envelope(client):
     assert response.get_json()["error"]["code"] == "not_found"
 
 
-def test_home_page_assets_are_local_and_served(client):
-    html = client.get("/").get_data(as_text=True)
+def test_upload_page_assets_are_local_and_served(client):
+    html = client.get("/upload").get_data(as_text=True)
     for asset in (
         "/static/vendor/pico.min.css",
         "/static/css/app.css",

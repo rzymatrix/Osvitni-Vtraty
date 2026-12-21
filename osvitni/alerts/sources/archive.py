@@ -5,6 +5,7 @@ import hashlib
 from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
 
+from ...regions.names import canonical_oblast
 from ..model import Alert
 
 ARCHIVE_URL = (
@@ -31,7 +32,7 @@ def parse_rows(lines: Iterable[str]) -> Iterator[Alert]:
         yield Alert(
             source=SOURCE,
             source_id=hashlib.sha1(key.encode("utf-8")).hexdigest(),
-            oblast=row["oblast"].strip(),
+            oblast=canonical_oblast(row["oblast"]),
             raion=row["raion"].strip(),
             hromada=row["hromada"].strip(),
             level=row["level"],

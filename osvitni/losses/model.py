@@ -42,6 +42,7 @@ class Occurrence:
     subject: str
     scheduled_minutes: int
     lost_minutes: float
+    start: str = ""  # "08:30", Europe/Kyiv
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Освітні втрати works</title>
+<meta name="claude:search" content="A plain-language explainer of how the Освітні втрати web app works: where air-raid alert data comes from, how it is collected on a schedule, stored in a SQLite database, combined and turned into lost lesson minutes, and shown on a dashboard. Includes an architecture diagram, a calendar of data sources by day, the journey of one alert, a folder map and a glossary.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e8eef1);--mute:light-dark(#4a5560,#a7b4bc);
+  --red:light-dark(#e3120b,#ff5a4f);--slate:light-dark(#2e6f8e,#6fb3d3);--slate2:light-dark(#9cc3d5,#3b6a80);
+  --panel:light-dark(#e3ecf0,#17262e);--rule:light-dark(#cfd9de,#2a3a43)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.in{max-width:1180px;margin:0 auto}
+.panel{background:var(--panel)}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.08;margin:0 0 .5em}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3.4vw,36px)}
+h3{font-size:17px;margin:0 0 .25em}
+p{margin:0 0 1em;max-width:68ch}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:700;font-size:14px;padding:4px 10px;margin-bottom:18px}
+.lead{font-size:clamp(18px,2vw,21px);color:var(--ink);max-width:62ch}
+.mute{color:var(--mute)}
+.nav{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:15px;margin-top:20px}
+.nav a{color:var(--slate);font-weight:600;text-decoration:none;padding:6px 0}
+.nav a:hover,.nav a:focus-visible{text-decoration:underline}
+figure{margin:24px 0 0}
+figcaption{font-size:15px;color:var(--mute);margin-top:10px;max-width:80ch}
+.dia{overflow-x:auto}
+.dia svg{width:100%;min-width:640px;height:auto;display:block;color:var(--ink)}
+/* calendar */
+.cal{display:grid;gap:10px;margin-top:18px}
+.mon{display:grid;grid-template-columns:5.5em minmax(0,1fr);align-items:center;gap:10px}
+.mon b{font-size:15px}
+.cells{display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:3px}
+.cells i{display:block;aspect-ratio:1;border-radius:3px;background:var(--slate)}
+.cells i.v{background:var(--slate2)}
+.cells i.a{background:var(--ink)}
+.cells i.n{background:transparent;outline:2px solid var(--red);outline-offset:-2px}
+.cells i.w{opacity:.45}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:15px;margin-top:16px}
+.key span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:16px;height:16px;border-radius:3px;display:inline-block;background:var(--slate)}
+.sw.v{background:var(--slate2)}.sw.a{background:var(--ink)}.sw.n{background:transparent;outline:2px solid var(--red);outline-offset:-2px}
+/* journey */
+.steps{list-style:none;padding:0;margin:22px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:0;border-top:3px solid var(--ink)}
+.steps li{padding:14px 16px 16px 0;border-bottom:1px solid var(--rule)}
+.steps li+li{padding-left:16px;border-left:1px solid var(--rule)}
+.steps .t{font-family:"Source Serif 4",Georgia,serif;font-size:24px;color:var(--red);display:block;line-height:1.1;margin-bottom:6px}
+.steps p{font-size:15.5px;margin:0}
+/* day timeline */
+.day{position:relative;height:96px;margin-top:26px;border-top:2px solid var(--ink)}
+.tick{position:absolute;top:-2px;transform:translateX(-50%);font-size:13px;color:var(--mute);padding-top:6px}
+.tick::before{content:"";position:absolute;left:50%;top:0;width:1px;height:6px;background:var(--ink)}
+.job{position:absolute;transform:translateX(-50%);width:14px;height:14px;border-radius:50%}
+.job.c{top:36px;background:var(--slate)}
+.job.a{top:64px;background:var(--red);border-radius:2px}
+.daykey{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:15px}
+.daykey span{display:inline-flex;align-items:center;gap:8px}
+/* parts */
+.parts{margin-top:18px;border-top:3px solid var(--ink)}
+.part{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) minmax(0,15em);gap:6px 28px;padding:16px 0;border-bottom:1px solid var(--rule)}
+.part h3{font-family:"Source Serif 4",Georgia,serif;font-size:21px;font-weight:600}
+.part .like{color:var(--red);font-weight:600;font-size:15px}
+.part p{margin:0 0 .4em}
+.part code,.tree code{font-size:14px}
+.where{font-size:14.5px;color:var(--mute)}
+@media(max-width:760px){.part{grid-template-columns:1fr}}
+/* tree */
+.tree{background:var(--bg);border-left:3px solid var(--slate);padding:16px 18px;margin-top:18px;overflow-x:auto;font:14.5px/1.75 ui-monospace,Consolas,monospace;white-space:pre}
+.tree em{font-style:normal;color:var(--mute);font-family:Inter,system-ui,sans-serif}
+/* progress */
+.prog{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:0;margin-top:20px;border-top:3px solid var(--ink)}
+.prog div{padding:14px 14px 16px 0;border-bottom:1px solid var(--rule)}
+.prog div+div{padding-left:14px;border-left:1px solid var(--rule)}
+.prog .st{display:block;font-size:13.5px;font-weight:700;margin-bottom:4px;color:var(--mute)}
+.prog .done .st{color:var(--red)}
+.prog b{display:block;font-size:16px;line-height:1.3;margin-bottom:4px}
+.prog span.d{font-size:14.5px;color:var(--mute)}
+dl.gl{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:10px 24px;margin:18px 0 0}
+dl.gl dt{font-weight:700}dl.gl dd{margin:0;max-width:70ch}
+@media(max-width:600px){dl.gl{grid-template-columns:1fr}dl.gl dd{margin-bottom:8px}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px 48px}
+footer{font-size:14px;color:var(--mute)}
+@media (prefers-reduced-motion:no-preference){.nav a{transition:color .15s}}
+</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="in">
+  <span class="tab">Освітні втрати</span>
+  <h1>How the app works, in plain words</h1>
+  <p class="lead">The app collects every air-raid alert for the school's area and compares it with the timetable. Using the rules in the Методика, it works out how many minutes of each lesson were lost. A dashboard shows the result.</p>
+  <nav class="nav" aria-label="Sections">
+   <a href="#picture">Big picture</a><a href="#sources">Where alerts come from</a><a href="#journey">One alert's journey</a><a href="#day">A normal day</a><a href="#parts">The parts</a><a href="#folders">Folders</a><a href="#progress">Progress</a><a href="#words">Words</a>
+  </nav>
+
+  <figure id="picture" class="dia">
+   <svg viewBox="0 0 1000 500" role="img" aria-label="Alert data flows from three outside sources through scheduled jobs into one database file; when someone opens the dashboard, the web server asks the calculator, which reads alerts and the timetable from the database and sends numbers back to the browser.">
+    <defs>
+     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+    </defs>
+    <g font-family="Inter,system-ui,sans-serif" font-size="13" fill="currentColor">
+     <!-- row labels -->
+     <text x="20" y="22" font-weight="700" font-size="14">1 · Collecting the data (happens by itself, on a schedule)</text>
+     <text x="20" y="318" font-weight="700" font-size="14">2 · Showing the results (happens when someone opens the page)</text>
+
+     <!-- sources -->
+     <g stroke="currentColor" stroke-width="1.5" fill="none">
+      <rect x="20" y="40" width="200" height="56" rx="6"/>
+      <rect x="20" y="108" width="200" height="56" rx="6"/>
+      <rect x="20" y="176" width="200" height="56" rx="6"/>
+     </g>
+     <text x="34" y="63" font-weight="700">Official archive</text><text x="34" y="82" opacity=".75">ukrainealarm · file, daily</text>
+     <text x="34" y="131" font-weight="700">alerts.in.ua</text><text x="34" y="150" opacity=".75">website API · last month only</text>
+     <text x="34" y="199" font-weight="700">Volunteer archive</text><text x="34" y="218" opacity=".75">eTryvoga · file, daily</text>
+     <text x="20" y="256" opacity=".75">On the internet, not ours</text>
+
+     <!-- jobs -->
+     <g stroke="currentColor" stroke-width="1.5" fill="none">
+      <rect x="300" y="58" width="190" height="64" rx="6"/>
+      <rect x="300" y="150" width="190" height="64" rx="6"/>
+     </g>
+     <text x="314" y="84" font-weight="700">import-archive</text><text x="314" y="104" opacity=".75">every day, 15:30</text>
+     <text x="314" y="176" font-weight="700">collect-alerts</text><text x="314" y="196" opacity=".75">every 3 hours</text>
+     <g stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)">
+      <line x1="220" y1="68" x2="296" y2="84"/>
+      <line x1="220" y1="204" x2="296" y2="96"/>
+      <line x1="220" y1="136" x2="296" y2="176"/>
+     </g>
+     <text x="300" y="240" opacity=".75">Scheduled jobs: download</text>
+
+     <!-- database cylinder -->
+     <g stroke="var(--slate)" stroke-width="2.5" fill="none">
+      <path d="M600 60 v214 a110 22 0 0 0 220 0 v-214"/>
+      <ellipse cx="710" cy="60" rx="110" ry="22"/>
+     </g>
+     <text x="710" y="66" text-anchor="middle" font-weight="700" fill="var(--slate)">Database</text>
+     <text x="710" y="108" text-anchor="middle" opacity=".75">one file: osvitni.sqlite3</text>
+     <text x="710" y="140" text-anchor="middle" font-weight="700">alerts</text>
+     <text x="710" y="158" text-anchor="middle" opacity=".75">everything downloaded</text>
+     <line x1="710" y1="166" x2="710" y2="184" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+     <text x="710" y="200" text-anchor="middle" font-weight="700">school_alerts</text>
+     <text x="710" y="218" text-anchor="middle" opacity=".75">one clean list for the school</text>
+     <text x="710" y="252" text-anchor="middle" font-weight="700">timetable · settings</text>
+     <text x="710" y="270" text-anchor="middle" opacity=".75">next step</text>
+     <g stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)">
+      <line x1="490" y1="90" x2="596" y2="130"/>
+      <line x1="490" y1="182" x2="596" y2="150"/>
+     </g>
+     <text x="510" y="80" opacity=".75">save</text>
+
+     <!-- bottom row: browser, flask, calculator -->
+     <g stroke="currentColor" stroke-width="1.5" fill="none">
+      <rect x="20" y="350" width="200" height="110" rx="6"/>
+      <line x1="20" y1="372" x2="220" y2="372"/>
+     </g>
+     <circle cx="34" cy="361" r="3.5"/><circle cx="46" cy="361" r="3.5"/><circle cx="58" cy="361" r="3.5"/>
+     <text x="34" y="398" font-weight="700">Dashboard</text>
+     <text x="34" y="418" opacity=".75">the page in your browser</text>
+     <text x="34" y="438" opacity=".75">HTML · CSS · JavaScript</text>
+
+     <g stroke="currentColor" stroke-width="1.5" fill="none" stroke-dasharray="6 4">
+      <rect x="300" y="362" width="190" height="86" rx="6"/>
+      <rect x="600" y="362" width="220" height="86" rx="6"/>
+     </g>
+     <text x="314" y="390" font-weight="700">Web server</text>
+     <text x="314" y="410" opacity=".75">Flask (Python)</text>
+     <text x="314" y="430" opacity=".75">answers /api/… questions</text>
+     <text x="614" y="390" font-weight="700">Calculator</text>
+     <text x="614" y="410" opacity=".75">the Методика rules</text>
+     <text x="614" y="430" opacity=".75">(Python, being built)</text>
+
+     <g stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)">
+      <line x1="220" y1="392" x2="296" y2="392"/>
+      <line x1="300" y1="426" x2="224" y2="426"/>
+      <line x1="490" y1="405" x2="596" y2="405"/>
+     </g>
+     <text x="230" y="384" opacity=".75">asks</text>
+     <text x="230" y="446" opacity=".75">numbers</text>
+     <text x="506" y="397" opacity=".75">calculate</text>
+     <line x1="710" y1="358" x2="710" y2="302" stroke="var(--red)" stroke-width="2.5" marker-end="url(#ar)" color="var(--red)"/>
+     <text x="722" y="336" fill="var(--red)" font-weight="700">reads alerts + timetable</text>
+    </g>
+   </svg>
+   <figcaption>Top row: on a schedule, the app downloads alerts from three outside sources into one database file. Bottom row: when someone opens the dashboard, the page asks the web server, the server runs the calculator, and the calculator reads the database. Solid boxes already work; dashed boxes are the next steps.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band panel" id="sources">
+ <div class="in">
+  <h2>No single source covers every day, so we use three</h2>
+  <div class="two">
+   <div>
+    <p>An alert is just a start time and an end time for an area, for example "м. Київ, 11:06 to 12:08". Several services publish this, but each has holes:</p>
+    <p><b>The official archive</b> is the best, but it has no data for 1 September or for 7 September – 1 November 2026. <b>alerts.in.ua</b> only remembers the last month, so we must keep saving it ourselves. <b>The volunteer archive</b> covers every day, but only says "the oblast is under alert".</p>
+   </div>
+   <div>
+    <p>For each day the app takes the best source that has the whole day, in that order. All three agree on what "the area is under alert" means, so days from different sources can be compared. For Kyiv city they matched within 1% in November.</p>
+    <p>When the official archive fills its gap, the app notices on the next download and switches those days over by itself.</p>
+    <p>The school is set to Kyiv city for now, but nothing else is tied to Kyiv. Both archives hold all of Ukraine, the collector saves all 27 regions, and one command, <code>flask school set</code>, moves the school to any oblast or raion.</p>
+   </div>
+  </div>
+  <div class="cal" id="cal" aria-label="Which source each day of the school year came from"></div>
+  <div class="key"><span><i class="sw"></i>Official archive</span><span><i class="sw v"></i>Volunteer archive</span><span><i class="sw a"></i>alerts.in.ua (today: the archive is published a day late)</span><span class="mute">Weekends are faded</span></div>
+  <p class="mute" style="margin-top:12px;font-size:15px">Real data for the school in Kyiv, 1 September – 20 December 2026.</p>
+ </div>
+</section>
+
+<section class="band" id="journey">
+ <div class="in">
+  <h2>The journey of one alert</h2>
+  <p>Here is the worked example from the Методика (§9: class 1-А, with invented times), followed from the siren to the screen.</p>
+  <ol class="steps">
+   <li><span class="t">11:06</span><p>A siren sounds in Kyiv. Services such as ukrainealarm and alerts.in.ua record the start, then the end (12:08).</p></li>
+   <li><span class="t">Download</span><p>The scheduled job fetches the new alerts and saves them in the <code>alerts</code> table. A duplicate is updated, never added twice.</p></li>
+   <li><span class="t">Combine</span><p>For that day the app picks one source and puts the alert into <code>school_alerts</code>, the school's clean list.</p></li>
+   <li><span class="t">Rules</span><p>The calculator lays the alert over 1-А's timetable: 5 min walking to the shelter, sitting there until 12:08, then 5 min walking back.</p></li>
+   <li><span class="t">−9 / −38</span><p>Lesson 3 (10:30–11:15) loses 9 minutes. Lesson 4 (11:35–12:20) loses 38.</p></li>
+   <li><span class="t">Screen</span><p>Each lost minute is added to the dashboard: the "lost time" card, the subject rankings and the day timeline.</p></li>
+  </ol>
+ </div>
+</section>
+
+<section class="band panel" id="day">
+ <div class="in">
+  <h2>What happens on a normal day, without anyone touching it</h2>
+  <p>The computer that runs the app has a built-in scheduler (Task Scheduler on Windows, cron on a Linux server). It starts two small jobs at set times. If a run fails, for example because the internet was down, the next run picks up everything it missed.</p>
+  <div class="day" id="dayline" aria-label="A 24-hour line: collect-alerts runs every 3 hours, import-archive once at 15:30"></div>
+  <div class="daykey"><span><i class="sw"></i>collect-alerts: alerts.in.ua, every 3 hours</span><span><i class="sw" style="background:var(--red);border-radius:2px"></i>import-archive: both archive files, 15:30</span></div>
+  <p style="margin-top:14px">The calculation itself is not scheduled. It runs fresh every time someone opens or changes the dashboard. About 10,000 lessons take a fraction of a second, so results always match the current settings.</p>
+ </div>
+</section>
+
+<section class="band" id="parts">
+ <div class="in">
+  <h2>The parts, and what each one does</h2>
+  <div class="parts">
+   <div class="part"><div><h3>Outside sources</h3><span class="like">like newspapers we read</span></div><div><p>Websites that publish air-raid alerts. They aren't ours and can change or have gaps, which is why we keep our own copy.</p></div><div class="where">Official and volunteer archive files on GitHub; the alerts.in.ua API (needs a free token)</div></div>
+   <div class="part"><div><h3>Scheduled jobs</h3><span class="like">like a postman doing rounds</span></div><div><p>Small commands that download new alerts and save them. They run by themselves at set times.</p></div><div class="where"><code>flask collect-alerts</code> (all 27 regions, about 14 minutes), <code>flask import-archive</code></div></div>
+   <div class="part"><div><h3>Database</h3><span class="like">like a filing cabinet</span></div><div><p>One file, <code>osvitni.sqlite3</code>, with tables (think spreadsheet sheets). <code>alerts</code> keeps everything downloaded, exactly as received. <code>school_alerts</code> is the cleaned list for our school. The timetable, holidays and settings will be stored here too.</p></div><div class="where">SQLite: no separate database server, just a file. The tables are created by the scripts in <code>migrations/</code></div></div>
+   <div class="part"><div><h3>Combiner</h3><span class="like">like an editor choosing the best report</span></div><div><p>For each day it picks the best source, removes duplicates, and joins alerts that overlap or carry on past midnight into one.</p></div><div class="where"><code>osvitni/alerts/combine.py</code>, <code>coverage.py</code></div></div>
+   <div class="part"><div><h3>Calculator</h3><span class="like">like an accountant following the rulebook</span></div><div><p>Applies the Методика: learning days, remote days, walking to and from the shelter, morning alerts, the 90% "fully lost" rule. It returns lost minutes per lesson, class and subject.</p></div><div class="where"><code>osvitni/losses/</code>: the prototype's logic is being moved here from JavaScript to Python</div></div>
+   <div class="part"><div><h3>Web server</h3><span class="like">like a waiter between table and kitchen</span></div><div><p>Waits for the dashboard to ask a question, such as "losses for classes 9-А and 9-Б in November". It asks the calculator and sends back the numbers.</p></div><div class="where">Flask, Python. Questions go to addresses like <code>/api/report</code></div></div>
+   <div class="part"><div><h3>Dashboard</h3><span class="like">like the scoreboard on the wall</span></div><div><p>The page you see: cards, rankings, the week grid and the day timeline. It's the prototype's design, now filled with real numbers instead of invented ones.</p></div><div class="where">HTML + CSS + a little JavaScript, from <code>prototype-dashboard/index.html</code></div></div>
+   <div class="part"><div><h3>Settings</h3><span class="like">like the knobs on a radio</span></div><div><p>Holidays, minutes to walk to and from the shelter, whether lessons continue in the shelter, remote-learning schedules. Change a knob and every number is recalculated.</p></div><div class="where">Saved in the database (in the prototype they were saved only in the browser)</div></div>
+   <div class="part"><div><h3>Tests</h3><span class="like">like a checklist before take-off</span></div><div><p>107 small automatic checks that the code still does what we expect, for example that the Методика example gives exactly 9 and 38 minutes.</p></div><div class="where"><code>tests/</code>, run with <code>pytest</code></div></div>
+  </div>
+ </div>
+</section>
+
+<section class="band panel" id="folders">
+ <div class="in">
+  <h2>Where things live in the project</h2>
+  <div class="tree">E:\МАН\
+├─ osvitni-vtraty\                 <em>the real app</em>
+│  ├─ osvitni\                      <em>the Python code</em>
+│  │  ├─ alerts\                    <em>downloading and combining alerts</em>
+│  │  │  └─ sources\                <em>one file per outside source</em>
+│  │  ├─ timetable\                 <em>reading the school timetable (Excel / CSV)</em>
+│  │  ├─ losses\                    <em>the calculator: the Методика rules</em>
+│  │  └─ web\                       <em>the website: pages, styles, scripts, /api</em>
+│  ├─ migrations\                   <em>step-by-step recipes that build the database tables</em>
+│  ├─ instance\osvitni.sqlite3      <em>the database itself (one file, not shared on GitHub)</em>
+│  ├─ tests\                        <em>automatic checks</em>
+│  ├─ docs\                         <em>plans and decisions (this page too)</em>
+│  ├─ .env                          <em>secrets such as the alerts.in.ua token (you create it)</em>
+│  └─ README.md                     <em>how to install, run and schedule</em>
+└─ prototype-dashboard\
+   ├─ index.html                    <em>the dashboard design, with invented data</em>
+   └─ Методика розрахунку.md        <em>the rules, written for the jury</em></div>
+ </div>
+</section>
+
+<section class="band" id="progress">
+ <div class="in">
+  <h2>Where we are</h2>
+  <div class="prog">
+   <div class="done"><span class="st">Done</span><b>Alert data</b><span class="d">Three sources, one clean list per school, collector. Works for any region of Ukraine</span></div>
+   <div><span class="st">Next</span><b>Timetable and settings</b><span class="d">Database tables for classes, lessons, holidays, settings</span></div>
+   <div><span class="st">Then</span><b>Calculator in Python</b><span class="d">The Методика rules, checked against its §9 example</span></div>
+   <div><span class="st">Then</span><b>API</b><span class="d">The questions the dashboard can ask the server</span></div>
+   <div><span class="st">Then</span><b>Dashboard connected</b><span class="d">Prototype page shows real numbers</span></div>
+   <div><span class="st">Needs you</span><b>Schedule</b><span class="d">Token works. Create the two scheduled tasks</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="band panel" id="words">
+ <div class="in">
+  <h2>Words you'll meet</h2>
+  <dl class="gl">
+   <dt>Database</dt><dd>An organised store of data in tables, like a workbook whose sheets the program can search very fast.</dd>
+   <dt>SQLite</dt><dd>A kind of database that is just one file. Nothing to install or keep running.</dd>
+   <dt>Table</dt><dd>One "sheet" in the database: rows (one alert each) and columns (start, end, area, …).</dd>
+   <dt>Migration</dt><dd>A small script that creates or changes tables, so every copy of the database is built the same way.</dd>
+   <dt>Python</dt><dd>The programming language of the server side: downloading, combining, calculating.</dd>
+   <dt>Flask</dt><dd>A Python tool for building websites. It receives requests from the browser and sends answers back.</dd>
+   <dt>API</dt><dd>The list of questions the page may ask the server, each at its own address, like <code>/api/report</code>. Answers come back as plain data (JSON), not as a finished page.</dd>
+   <dt>Scheduled job</dt><dd>A command the computer starts by itself at set times (Task Scheduler on Windows, cron on Linux).</dd>
+   <dt>Token</dt><dd>A password for a program. alerts.in.ua gives one so it knows who is downloading. It stays on the server and never appears on the page.</dd>
+   <dt>Coverage</dt><dd>The time a source actually has data for. Outside it, "no alerts" means "we don't know", not "it was quiet".</dd>
+   <dt>UTC</dt><dd>World time without summer/winter shifts. Alerts are stored in UTC; Kyiv time is UTC+3 in summer and UTC+2 in winter.</dd>
+  </dl>
+ </div>
+</section>
+
+<footer class="band"><div class="in">Дослідницький проєкт МАН 2026 · status as of 20 December 2026. Alert data from the Vadimkin/ukrainian-air-raid-sirens-dataset (MIT) and alerts.in.ua.</div></footer>
+
+<script>
+{
+  // which source each day used, 1 Sep – 20 Dec 2026, from table school_alert_days (o = official, v = volunteer, a = alerts.in.ua, - = none)
+  const codes = "vvoooovvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvoooooooooooooooooooooooooooooooooooooooooooooooa";
+  const names = ["Вересень", "Жовтень", "Листопад", "Грудень"], lens = [30, 31, 30, 31];
+  const label = { o: "official archive", v: "volunteer archive", a: "alerts.in.ua", "-": "no data yet" };
+  let k = 0, html = "";
+  names.forEach((n, m) => {
+    let cells = "";
+    for (let d = 1; d <= lens[m]; d++) {
+      const c = codes[k++];
+      if (!c) { cells += "<i style='visibility:hidden'></i>"; continue; }
+      const dt = new Date(Date.UTC(2026, 8 + m, d)), wd = dt.getUTCDay(), we = wd === 0 || wd === 6;
+      const cls = (c === "v" ? "v" : c === "a" ? "a" : c === "-" ? "n" : "") + (we ? " w" : "");
+      cells += `<i class="${cls}" title="${String(d).padStart(2, "0")}.${String(9 + m).padStart(2, "0")}: ${label[c]}"></i>`;
+    }
+    html += `<div class="mon"><b>${n}</b><div class="cells">${cells}</div></div>`;
+  });
+  document.getElementById("cal").innerHTML = html;
+
+  // a 24-hour line with the two scheduled jobs
+  let day = "";
+  for (let h = 0; h <= 24; h += 3) day += `<span class="tick" style="left:${h / 24 * 100}%">${String(h).padStart(2, "0")}:00</span>`;
+  for (let h = 0; h < 24; h += 3) day += `<i class="job c" style="left:${h / 24 * 100}%" title="collect-alerts ${String(h).padStart(2, "0")}:00"></i>`;
+  day += `<i class="job a" style="left:${15.5 / 24 * 100}%" title="import-archive 15:30"></i>`;
+  document.getElementById("dayline").innerHTML = day;
+}
+</script>
+</body>
+</html>

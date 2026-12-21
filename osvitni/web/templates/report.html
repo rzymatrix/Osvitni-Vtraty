@@ -23,6 +23,7 @@
       <input type="hidden" name="view_tab" value="{{ state.tab }}">
       <input type="hidden" name="view_subject" value="{{ state.subject or '' }}">
       <input type="hidden" name="view_unit" value="{{ state.unit }}">
+      <input type="hidden" name="view_period" value="{{ state.period }}">
       {% if filters.groups %}
       <div class="filter">
         <span class="filter-label">Групи</span>
@@ -70,12 +71,12 @@
         <div class="label">Втрачено навчального часу</div>
         <div class="value">{{ ui.hours(r.lost_minutes) }}<small>год</small></div>
         <div class="muted">це <strong>{{ ui.pct(r.percent) }}%</strong> усього часу уроків за період
-          ({{ ui.hours(r.scheduled_minutes) }} год) · ≈ {{ (r.lost_minutes / 45) | round | int }} уроків по 45 хв</div>
+          ({{ ui.hours(r.scheduled_minutes) }} год) · <span class="nowrap">≈ {{ (r.lost_minutes / 45) | round | int }} уроків по 45 хв</span></div>
         <div class="meter" role="img" aria-label="Втрачено {{ ui.pct(r.percent) }}% часу"><span style="width: {{ [r.percent, 100] | min }}%"></span></div>
-        <div class="tiles" style="margin-top:1rem">
-          {{ ui.tile("Тривог за період", r.alerts_count, note="у районі та на всю область") }}
-          {{ ui.tile("Тривог під час уроків", r.alerts_in_lessons, note="зачепили хоча б один урок") }}
-          {{ ui.tile("Уроків під тривогою", r.lessons_affected, "з " ~ r.lessons_total) }}
+        <div class="tiles">
+          {{ ui.tile("Всього тривог за період", r.alerts_count) }}
+          {{ ui.tile("Тривог під час уроків", r.alerts_in_lessons) }}
+          {{ ui.tile("Уроків з тривогою", r.lessons_affected, "з " ~ r.lessons_total) }}
           {{ ui.tile("Частка зірваних уроків", ui.pct(100 * r.lessons_affected / r.lessons_total if r.lessons_total else 0), "%") }}
         </div>
       </div>
@@ -95,7 +96,7 @@
           </li>
           {% endfor %}
         </ol>
-        <p style="margin:1rem 0 0"><a href="#" data-goto="tab-subjects">Детальна статистика кожного предмета →</a></p>
+        <p class="top-more"><a href="#" data-goto="tab-subjects">Детальна статистика кожного предмета →</a></p>
       </div>
     </div>
   </section>
@@ -122,14 +123,14 @@
           <div class="tiles">
             {{ ui.tile("Втрачено", ui.hours(s.lost_minutes), "год") }}
             {{ ui.tile("Частка часу", ui.pct(s.percent), "%") }}
-            {{ ui.tile("Уроків під тривогою", s.affected_lessons, "з " ~ (lessons | sum(attribute="occurrences"))) }}
+            {{ ui.tile("Уроків з тривогою", s.affected_lessons, "з " ~ (lessons | sum(attribute="occurrences"))) }}
             {{ ui.tile("Уроків на тиждень", ui.num(lessons | sum(attribute="per_week"))) }}
           </div>
           <h3>Втрати за місяцями</h3>
           <div class="chart-box small"><canvas aria-label="Втрачені години предмета {{ s.subject }} за місяцями" role="img"></canvas></div>
           <h3 style="margin-top:1.5rem">Уроки в розкладі</h3>
           <div class="table-wrap"><table class="data">
-            <thead><tr><th>День</th><th>Час</th><th class="n">Проведено</th><th class="n">Під тривогою</th><th class="n">Втрачено, хв</th></tr></thead>
+            <thead><tr><th>День</th><th>Час</th><th class="n">Проведено</th><th class="n">З тривогою</th><th class="n">Втрачено, хв</th></tr></thead>
             <tbody>{% for l in lessons %}
               <tr><td>{{ weekdays[l.weekday] }}{% if l.parity %} <span class="badge parity">{{ parity_labels[l.parity] }}</span>{% endif %}</td><td class="num">{{ l.start }}–{{ l.end }}</td><td class="n">{{ l.occurrences }}</td>
                 <td class="n">{{ l.affected }}</td><td class="n">{{ "%.0f"|format(l.lost_minutes) }}</td></tr>
@@ -144,7 +145,7 @@
       <h2>Усі предмети</h2>
       <p class="card-sub">Відсортовано за часткою втраченого часу</p>
       <div class="table-wrap"><table class="data">
-        <thead><tr><th>Предмет</th><th class="n">Заплановано, год</th><th class="n">Втрачено, год</th><th class="n">Частка, %</th><th class="n">Уроків під тривогою</th></tr></thead>
+        <thead><tr><th>Предмет</th><th class="n">Заплановано, год</th><th class="n">Втрачено, год</th><th class="n">Частка, %</th><th class="n">Уроків з тривогою</th></tr></thead>
         <tbody>{% for s in by_pct %}
           <tr data-name="{{ s.subject | lower }}"><td>{{ s.subject }}</td><td class="n">{{ ui.hours(s.scheduled_minutes) }}</td><td class="n">{{ ui.hours(s.lost_minutes) }}</td>
             <td class="n">{{ ui.pct(s.percent) }}</td><td class="n">{{ s.affected_lessons }}</td></tr>
@@ -155,22 +156,47 @@
 
   {# ------------------------------------------------------------ period #}
   <section role="tabpanel" id="panel-period" aria-labelledby="tab-period" {% if state.tab != "tab-period" %}hidden{% endif %}>
+    {% set school_days = report.days %}
+    <div class="card" id="lost-card" data-state="{{ state.period }}">
+      <div class="card-head">
+        <div><h2>Втрачено навчального часу</h2><p class="card-sub" id="lost-sub" style="margin:0">Останні 5 навчальних днів</p></div>
+        <div class="seg" aria-label="Період">
+          <button type="button" data-mode="last5" aria-pressed="true">5 днів</button>
+          <button type="button" data-mode="day" aria-pressed="false">День</button>
+          <button type="button" data-mode="week" aria-pressed="false">Тиждень</button>
+          <button type="button" data-mode="range" aria-pressed="false">Свій період</button>
+          <button type="button" data-mode="year" aria-pressed="false">Увесь рік</button>
+        </div>
+      </div>
+      {% set d_min = first.isoformat() %}{% set d_max = last.isoformat() %}
+      <div class="range-pick">
+        <label data-pick="day" hidden>День
+          <input type="date" id="pick-day" min="{{ d_min }}" max="{{ d_max }}"></label>
+        <label data-pick="week" hidden>Тиждень
+          <select id="pick-week">{% for b in view.weeks %}
+            <option value="{{ b.first.isoformat() }}|{{ b.last.isoformat() }}" {% if loop.last %}selected{% endif %}>{{ b.label }}</option>{% endfor %}
+          </select></label>
+        <span class="range-pair" data-pick="range" hidden>
+          <label>З <input type="date" id="pick-from" min="{{ d_min }}" max="{{ d_max }}"></label>
+          <label>по <input type="date" id="pick-to" min="{{ d_min }}" max="{{ d_max }}"></label>
+        </span>
+      </div>
+      <p class="range-summary" id="lost-summary" aria-live="polite"></p>
+      <div class="legend"><span><i style="background:var(--chart-series)"></i>Втрачено</span>
+        {% if view.gaps %}<span><i style="background:var(--chart-muted)"></i>Неповні дані (прогалина в архіві)</span>{% endif %}</div>
+      <div class="chart-box"><canvas id="chart-lost" role="img" aria-label="Втрачений навчальний час за вибраний період"></canvas>
+        <p class="chart-empty" id="lost-empty" hidden></p></div>
+    </div>
     <div class="card">
       <div class="card-head">
-        <div><h2>Втрачено годин навчання</h2><p class="card-sub" style="margin:0">Сума по всіх уроках розкладу</p></div>
+        <div><h2>Кількість тривог</h2>
+          <p class="card-sub" style="margin:0">Тривоги у вашому районі та на всю область, за датою початку</p></div>
         <div class="seg" aria-label="Групування">
           <button type="button" data-unit="weeks" aria-pressed="{{ 'true' if state.unit == 'weeks' else 'false' }}">Тижні</button>
           <button type="button" data-unit="months" aria-pressed="{{ 'true' if state.unit == 'months' else 'false' }}">Місяці</button>
         </div>
       </div>
-      <div class="legend"><span><i style="background:var(--chart-series)"></i>Втрачено годин</span>
-        {% if view.gaps %}<span><i style="background:var(--chart-muted)"></i>Неповні дані (прогалина в архіві)</span>{% endif %}</div>
-      <div class="chart-box"><canvas id="chart-lost" role="img" aria-label="Втрачені години за періодами"></canvas></div>
-    </div>
-    <div class="card">
-      <h2>Кількість тривог</h2>
-      <p class="card-sub">Тривоги у вашому районі та на всю область, за датою початку</p>
-      <div class="chart-box small"><canvas id="chart-alerts" role="img" aria-label="Кількість тривог за періодами"></canvas></div>
+      <div class="chart-box small" style="margin-top:1rem"><canvas id="chart-alerts" role="img" aria-label="Кількість тривог за періодами"></canvas></div>
     </div>
     <div class="card">
       <h2>Таблиця за періодами</h2>
