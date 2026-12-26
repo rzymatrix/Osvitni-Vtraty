@@ -10,7 +10,7 @@ from ..regions.names import OBLASTS, canonical_oblast
 from . import repo
 from .combine import build_school_alerts, choose_day_sources, day_window, in_scope
 from .coverage import merge_spans, spans_from_starts
-from .model import AlertDay, School, parse_utc, utc_text
+from .model import AlertDay, School, SchoolAlert, parse_utc, utc_text
 from .sources import alerts_in_ua, by_priority
 
 
@@ -78,13 +78,15 @@ def _days(first: date, last: date) -> list[date]:
     return [first + timedelta(days=i) for i in range((last - first).days + 1)]
 
 
-def rebuild_school_alerts(
+def area_alerts(
     conn: sqlite3.Connection,
     school: School,
     first_day: date,
     last_day: date,
     now: datetime | None = None,
-) -> list[AlertDay]:
+) -> tuple[list[SchoolAlert], list[AlertDay], datetime | None]:
+    """The combined alerts of the school's area, the source of each day, and the moment up to
+    which they are complete. `school` need not be in the database."""
     sources = by_priority()
     coverage = {
         s.name: [
@@ -109,7 +111,17 @@ def rebuild_school_alerts(
     until = max((b for spans in coverage.values() for _, b in spans), default=None)
     if until and now:
         until = min(until, now)
-    merged = build_school_alerts(days, alerts, now)
+    return build_school_alerts(days, alerts, now), days, until
+
+
+def rebuild_school_alerts(
+    conn: sqlite3.Connection,
+    school: School,
+    first_day: date,
+    last_day: date,
+    now: datetime | None = None,
+) -> list[AlertDay]:
+    merged, days, until = area_alerts(conn, school, first_day, last_day, now)
     repo.replace_school_alerts(conn, school.id, merged, days, until)
     return days
 

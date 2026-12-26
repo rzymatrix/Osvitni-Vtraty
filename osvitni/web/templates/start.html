@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block html_class %}is-landing{% endblock %}
+{% block body_class %}landing{% endblock %}
+{% block content %}
+<div class="wrap landing-grid">
+  <section class="landing-intro">
+    <span class="eyebrow">{{ ui.icon("chart", 14) }} Дослідження МАН · 2026</span>
+    <h1>Скільки навчального часу забирають повітряні тривоги?</h1>
+    <p class="lead">Завантажте розклад свого класу або всієї школи — і побачите, скільки уроків втрачено і які
+      предмети постраждали найбільше.</p>
+    <ul class="how-list">
+      <li><span class="ico">{{ ui.icon("sheet", 18) }}</span><span><b>Завантажуєте розклад</b> — Excel або CSV</span></li>
+      <li><span class="ico">{{ ui.icon("calendar", 18) }}</span><span><b>Порівнюємо його з тривогами</b> — з {{ school_year_start }}</span></li>
+      <li><span class="ico">{{ ui.icon("chart", 18) }}</span><span><b>Отримуєте звіт</b> — за предметами, тижнями й днями</span></li>
+    </ul>
+    <div class="facts">
+      <span><strong>{{ "{:,}".format(data_info.total).replace(",", " ") }}</strong> тривог у базі</span>
+      {% if data_info.last %}<span>дані до <strong>{{ data_info.last }}</strong></span>{% endif %}
+    </div>
+  </section>
+
+  <section class="card landing-card">
+    <form id="start-form" method="post" action="{{ url_for('web.own_dashboard') }}" enctype="multipart/form-data">
+      <div class="step-head">
+        <span class="step-no">1</span>
+        <h2>Файл розкладу</h2>
+        <span class="muted step-note">Excel або CSV · до 1 МБ</span>
+      </div>
+      <label class="dropzone" id="dropzone">
+        <input type="file" name="timetable_file" id="start-file" accept=".xlsx,.csv,.txt" aria-label="Файл розкладу">
+        <span class="dz-icon">{{ ui.icon("sheet", 22) }}</span>
+        <span class="dz-empty"><strong>Перетягніть файл сюди</strong><small>один клас або вся школа — визначимо самі</small></span>
+        <span class="file-chip">{{ ui.icon("file") }} <span id="start-file-name"></span></span>
+      </label>
+      <p class="muted start-note">Немає файлу? <a href="{{ url_for('web.timetable_template') }}">Завантажте шаблон Excel</a>
+        і впишіть уроки свого класу.</p>
+
+      <div class="step-head step-2">
+        <span class="step-no">2</span>
+        <h2>Де ви навчаєтеся</h2>
+      </div>
+      <div class="pair">
+        <label>Область
+          <select name="oblast" id="start-oblast">
+            <option value="">Оберіть область</option>
+            {% for oblast in regions %}<option value="{{ oblast }}" {% if oblast == form.oblast %}selected{% endif %}>{{ oblast }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Район
+          <select name="raion" id="start-raion"></select>
+        </label>
+      </div>
+
+      <div class="alert-box error" id="start-error" role="alert"{% if not error %} hidden{% endif %}>{{ error or "" }}</div>
+      <div class="landing-actions">
+        <button type="submit" class="btn-primary" id="start-submit">Порахувати втрати {{ ui.icon("arrow") }}</button>
+      </div>
+    </form>
+    <script id="start-data" type="application/json">{{ {"regions": regions, "oblast": form.oblast, "raion": form.raion, "whole": whole} | tojson }}</script>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('web.static', filename='js/start.js') }}"></script>
+{% endblock %}

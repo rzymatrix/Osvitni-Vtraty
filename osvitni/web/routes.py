@@ -1,15 +1,17 @@
-"""Web entry points: the form page and the loss report."""
+"""Web entry points: the start screen, the dashboard and the older one-class report."""
 
 import json
 import re
 from datetime import date, datetime
 
-from flask import Blueprint, Response, render_template, request
+from flask import Blueprint, Response, make_response, redirect, render_template, request, url_for
 
 from ..alerts import repo as alerts_repo
+from ..alerts.model import Region
 from ..config import SCHOOL_YEAR_START
 from ..db import get_db
 from ..errors import ValidationError
+from ..losses import school_service
 from ..losses import service as losses_service
 from ..losses.overlap import KYIV
 from ..timetable.model import (
@@ -24,13 +26,13 @@ from ..timetable.parse import (
     TimetableError,
     lessons_from_rows,
     lessons_to_rows,
-    parse_timetable,
 )
-from ..timetable.xlsx import parse_xlsx, template_bytes
+from ..timetable.school import SchoolTimetable
+from ..timetable.upload import MAX_BYTES, parse_upload, upload_json
+from ..timetable.xlsx import template_bytes
 
 bp = Blueprint("web", __name__, template_folder="templates", static_folder="static")
 
-MAX_TIMETABLE_BYTES = 200_000
 WHOLE_TERRITORY = "__whole__"  # form value for regions without raions (e.g. м. Київ)
 
 
@@ -43,7 +45,7 @@ def _today() -> date:
 
 
 def _form_context(form: dict | None = None, error: str | None = None) -> dict:
-    regions = alerts_repo.list_regions(get_db())
+    regions = school_service.regions(get_db())
     by_oblast: dict[str, list[str]] = {}
     for r in regions:
         by_oblast.setdefault(r.oblast, []).append(r.raion)
@@ -64,14 +66,53 @@ def _form_context(form: dict | None = None, error: str | None = None) -> dict:
 
 
 @bp.get("/")
+def start():
+    """The start screen: a timetable of a class or a school, then on to the dashboard."""
+    return _start_page()
+
+
+def _start_page(form: dict | None = None, error: str | None = None):
+    page = render_template("start.html", whole=WHOLE_TERRITORY, **_form_context(form, error))
+    return page, 400 if error else 200
+
+
+@bp.get("/dashboard")
 def dashboard():
-    """The whole school: the page itself; its numbers come from /api."""
-    return render_template("dashboard.html")
+    """The dashboard shows only an uploaded timetable, so without one it starts from the form."""
+    return redirect(url_for("web.start"))
+
+
+@bp.post("/dashboard")
+def own_dashboard():
+    """The start screen's form: the dashboard opened on the uploaded timetable."""
+    form = request.form.to_dict()
+    upload = request.files.get("timetable_file")
+    try:
+        region = _region(form)
+        return _dashboard_with(_lessons_from(upload), upload.filename, region)
+    except (ValidationError, TimetableError) as exc:
+        return _start_page(form, str(exc))
+
+
+def _region(form: dict) -> Region:
+    raion = form.get("raion", "")
+    region = Region(form.get("oblast", ""), "" if raion == WHOLE_TERRITORY else raion)
+    if region not in school_service.regions(get_db()):
+        raise ValidationError("Оберіть область і район зі списку.")
+    return region
+
+
+def _dashboard_with(parsed, filename: str, region: Region):
+    """The timetable lives only in the page: not in the database, a cookie or browser storage."""
+    mine = upload_json(filename, parsed) | {"oblast": region.oblast, "raion": region.raion}
+    response = make_response(render_template("dashboard.html", mine=mine))
+    response.headers["Cache-Control"] = "no-store"  # nor in the browser's cache
+    return response
 
 
 @bp.get("/upload")
 def index():
-    """A report for one class from the visitor's own file."""
+    """The older one-class report. Nothing links here: the start screen replaced it."""
     return render_template("index.html", **_form_context())
 
 
@@ -83,18 +124,16 @@ def report():
     form = request.form.to_dict()
     upload = request.files.get("timetable_file")
     try:
-        oblast, raion = form.get("oblast", ""), form.get("raion", "")
-        if raion == WHOLE_TERRITORY:
-            raion = ""
-        regions = _form_context()["regions"]
-        if raion not in regions.get(oblast, []):
-            raise ValidationError("Оберіть область і район зі списку.")
+        region = _region(form)
+        oblast, raion = region.oblast, region.raion
         if form.get("lessons") and not (upload and upload.filename):
             lessons = _lessons_from_json(form["lessons"])  # the report page re-requesting itself
             source_name = form.get("source_name") or None
         else:
             lessons = _lessons_from(upload)
             source_name = upload.filename
+            if isinstance(lessons, SchoolTimetable):  # this page is for one class
+                return _dashboard_with(lessons, source_name, region)
     except (ValidationError, TimetableError) as exc:
         return _form_error(form, str(exc))
 
@@ -164,7 +203,7 @@ def _view_state(form: dict, subjects) -> dict:
 
 
 def _lessons_from_json(text: str):
-    if len(text) > MAX_TIMETABLE_BYTES:
+    if len(text) > MAX_BYTES:
         raise ValidationError("Розклад завеликий — завантажте файл ще раз.")
     try:
         rows = json.loads(text)
@@ -176,18 +215,7 @@ def _lessons_from_json(text: str):
 def _lessons_from(upload):
     if not (upload and upload.filename):
         raise ValidationError("Завантажте файл розкладу (Excel або CSV).")
-    raw = upload.read(MAX_TIMETABLE_BYTES + 1)
-    if len(raw) > MAX_TIMETABLE_BYTES:
-        raise ValidationError("Файл розкладу завеликий (максимум 200 КБ).")
-    name = upload.filename.lower()
-    if name.endswith(".xlsx"):
-        return parse_xlsx(raw)
-    if name.endswith(".xls"):
-        raise ValidationError("Старий формат .xls не підтримується — збережіть файл як .xlsx.")
-    try:
-        return parse_timetable(raw.decode("utf-8-sig"))
-    except UnicodeDecodeError as exc:
-        raise ValidationError("Файл має бути Excel (.xlsx) або CSV у кодуванні UTF-8.") from exc
+    return parse_upload(upload.filename, upload.read(MAX_BYTES + 1))
 
 
 def _round(values, digits=1):

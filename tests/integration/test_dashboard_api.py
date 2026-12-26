@@ -1,4 +1,4 @@
-"""The dashboard page and its API on a small school with known alerts."""
+"""The start screen, the dashboard and its API on a small uploaded school with known alerts."""
 
 from datetime import UTC, date, datetime, time
 
@@ -9,10 +9,10 @@ from osvitni.alerts import repo as alerts_repo
 from osvitni.alerts.model import AlertDay, SchoolAlert
 from osvitni.db import connect
 from osvitni.migrate import DEFAULT_MIGRATIONS_DIR, upgrade
-from osvitni.timetable import repo as timetable_repo
-from osvitni.timetable.school import ClassLesson, SchoolClass, SchoolTimetable
+from osvitni.timetable.school import ClassLesson, SchoolClass, classes_to_json
 
 PERIOD = {"from": "2026-09-01", "to": "2026-09-04"}
+KYIV = {"oblast": "м. Київ", "raion": ""}
 
 
 def lesson(weekday, no, subject):
@@ -28,13 +28,16 @@ def conn(tmp_path):
     conn.close()
 
 
-@pytest.fixture
-def client(conn, tmp_path):
-    classes = (
+CLASSES = classes_to_json(
+    (
         SchoolClass("5А", 5, (lesson(1, 1, "Математика"), lesson(1, 2, "Здоров'я, безпека"))),
         SchoolClass("9Б", 9, (lesson(1, 1, "Хімія"), lesson(2, 1, "Математика"))),
     )
-    timetable_repo.replace_timetable(conn, 1, SchoolTimetable("Розклад", classes), "")
+)
+
+
+@pytest.fixture
+def client(conn, tmp_path):
     # Tuesday 1 Sep, 08:30-09:15 Kyiv = the whole first lesson; Thursday has no source.
     alert = SchoolAlert(
         datetime(2026, 9, 1, 5, 30, tzinfo=UTC),
@@ -49,67 +52,86 @@ def client(conn, tmp_path):
     return app.test_client()
 
 
-def test_home_page_is_the_dashboard_with_local_assets(client):
+def ask(client, **extra):
+    return client.post("/api/my-report", json={"classes": CLASSES, **KYIV, **PERIOD, **extra})
+
+
+def defaults(client):
+    return client.get("/api/meta").get_json()["defaults"]
+
+
+def test_start_screen_has_only_the_upload_form(client):
     html = client.get("/").get_data(as_text=True)
-    for asset in ("/static/css/dashboard.css", "/static/js/dashboard.js"):
-        assert asset in html and client.get(asset).status_code == 200
-    assert "Прототип" not in html
+    assert 'action="/dashboard"' in html and 'name="timetable_file"' in html
+    assert 'value="м. Київ"' in html and '" selected' not in html  # the visitor picks the place
+    assert "Без файлу" not in html and 'href="/dashboard' not in html and "/upload" not in html
+    assert client.get("/static/js/start.js").status_code == 200
+
+
+def test_dashboard_without_a_timetable_leads_to_the_start_screen(client):
+    page = client.get("/dashboard")
+    assert page.status_code == 302 and page.headers["Location"] == "/"
+
+
+@pytest.mark.parametrize("path", ["/api/report?mode=school", "/api/settings"])
+def test_no_built_in_school_in_the_api(client, path):
+    assert client.get(path).status_code == 404
 
 
 def test_meta(client):
     m = client.get("/api/meta").get_json()
-    assert [c["id"] for c in m["classes"]] == ["5А", "9Б"]
-    assert {s["name"]: s["classes"] for s in m["subjects"]}["Математика"] == 2
-    assert m["bells"]["1"] == [510, 555] and m["alertsUntil"] == "04.09.2026 03:00"
+    assert set(m) == {"today", "dataFrom", "defaults"} and m["defaults"]["remote"] == []
 
 
 def test_school_report(client):
-    r = client.get("/api/report", query_string={"mode": "school", **PERIOD}).get_json()
+    r = ask(client).get_json()
     # Both classes lose lesson 1 (45 min); 5А's second lesson only 09:25 on: back by 09:20.
     assert r["T"]["lost"] == 90 and r["T"]["scheduled"] == 180
     assert r["L"] == {"ok": 2, "partial": 0, "full": 2, "total": 4}
     assert r["alerts"] == {"total": 1, "learn": 1, "out": 0} and r["days"] == {}
+    assert r["alertsUntil"] == "04.09.2026 03:00"
 
 
 def test_one_class_has_its_days(client):
-    q = {"mode": "class", "class": "5А", **PERIOD}
-    r = client.get("/api/report", query_string=q).get_json()
+    r = ask(client, only=["5А"]).get_json()
     slots = r["days"]["2026-09-01"]["slots"]
     assert [(x["no"], x["status"], x["lost"]) for x in slots] == [(1, "full", 45), (2, "ok", 0)]
     assert r["days"]["2026-09-01"]["alerts"] == [[510, 555]]
 
 
 def test_subject_names_may_contain_commas(client):
-    q = {"mode": "subjects", "class": ["5А", "9Б"], "subject": ["Здоров'я, безпека"], **PERIOD}
-    r = client.get("/api/report", query_string=q).get_json()
+    r = ask(client, only=["5А", "9Б"], subjects=["Здоров'я, безпека"]).get_json()
     assert [x["name"] for x in r["bySubj"]] == ["Здоров'я, безпека"] and r["alerts"]["learn"] == 0
 
 
 @pytest.mark.parametrize(
-    "query",
+    "change",
     [
-        {"mode": "class", **PERIOD},
-        {"mode": "class", "class": "12Я", **PERIOD},
-        {"mode": "subjects", "class": "5А", "subject": "Магія", **PERIOD},
-        {"mode": "щось", **PERIOD},
-        {"mode": "school", "from": "2026-09-05", "to": "2026-09-01"},
-        {"mode": "school"},
+        {"only": []}, {"only": ["12Я"]}, {"only": "5А"}, {"only": [5]},
+        {"subjects": []}, {"subjects": ["Магія"]},
+        {"from": "2026-09-05", "to": "2026-09-01"}, {"from": None},
+        {"oblast": ""}, {"oblast": "Нема"}, {"raion": "Нема"}, {"settings": "x"},
     ],
-)
-def test_bad_queries_are_400(client, query):
-    r = client.get("/api/report", query_string=query)
+)  # fmt: skip
+def test_bad_requests_are_400(client, change):
+    r = ask(client, **change)
     assert r.status_code == 400 and r.get_json()["error"]["code"] == "validation_error"
 
 
-def test_settings_are_saved_and_change_the_report(client):
-    data = client.get("/api/settings").get_json()
-    assert data["settings"] == data["defaults"]
-    assert data["defaults"]["remote"][0]["classes"] == ["9Б"]  # grades 9-11
-    changed = {**data["settings"], "shelter": "yes"}
-    assert client.put("/api/settings", json=changed).get_json()["settings"]["shelter"] == "yes"
-    r = client.get("/api/report", query_string={"mode": "school", **PERIOD}).get_json()
-    assert r["T"]["lost"] == 10  # only the way there, twice
-    assert client.get("/api/settings").get_json()["defaults"]["shelter"] == "no"
+def test_settings_change_only_the_report_they_come_with(client, conn):
+    changed = {**defaults(client), "shelter": "yes"}
+    assert ask(client, settings=changed).get_json()["T"]["lost"] == 10  # the way there, twice
+    assert ask(client).get_json()["T"]["lost"] == 90
+    assert conn.execute("SELECT COUNT(*) FROM school_settings").fetchone()[0] == 0
+
+
+def test_a_remote_model_may_name_classes_outside_the_view(client):
+    model = {"inPerson": 1, "remote": 60, "start": "2026-08-31", "end": "2026-12-01",
+             "classes": ["9Б"]}  # fmt: skip
+    settings = {**defaults(client), "remote": [model]}
+    for name, remote in (("9Б", True), ("5А", False)):
+        r = ask(client, only=[name], settings=settings).get_json()
+        assert r["days"]["2026-09-01"]["online"] is remote
 
 
 @pytest.mark.parametrize(
@@ -123,13 +145,5 @@ def test_settings_are_saved_and_change_the_report(client):
                      "classes": []}]},
     ],
 )  # fmt: skip
-def test_bad_settings_are_rejected_and_not_saved(client, change):
-    before = client.get("/api/settings").get_json()["settings"]
-    assert client.put("/api/settings", json={**before, **change}).status_code == 400
-    assert client.get("/api/settings").get_json()["settings"] == before
-
-
-def test_without_a_timetable_the_api_says_so(conn, tmp_path):
-    app = create_app({"TESTING": True, "DATABASE_PATH": str(tmp_path / "dash.sqlite3")})
-    r = app.test_client().get("/api/meta")
-    assert r.status_code == 404 and "import-timetable" in r.get_json()["error"]["message"]
+def test_bad_settings_are_rejected(client, change):
+    assert ask(client, settings={**defaults(client), **change}).status_code == 400

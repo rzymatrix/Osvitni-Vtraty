@@ -48,9 +48,16 @@ ruff check . && ruff format --check .   # lint + format check
   Oblast names always go through `regions/names.py:canonical_oblast` (one spelling per region).
 - **Whole-school loss:** `losses/school.py` is the pure implementation of
   `../prototype-dashboard/Методика розрахунку.md` (section numbers in its docstrings; the §9 example
-  is a test). `losses/school_service.py` feeds it from the DB, `web/api.py` serves it, and
+  is a test). `losses/school_service.py` feeds it, `web/api.py` serves it, and
   `templates/dashboard.html` + `static/js/dashboard.js` only draw. The dashboard has its own CSS
   (from the prototype), not Pico. `losses/overlap.py` and `/upload` are the older one-class report.
+- **Visitors' timetables only:** the site shows no built-in school. The start screen `/` posts a
+  file (one class or a whole school, detected by `timetable/upload.py`) and a region to
+  `POST /dashboard`; `GET /dashboard` redirects to `/`. The timetable and the calculation settings
+  live only in the open page and are sent with each `POST /api/my-report`. Never store them: not in
+  the DB, not in `localStorage` or cookies. The tables `classes` / `lessons` / `school_settings` and
+  `import-timetable` are left from the one-school version; the web app does not read them.
+  `schools` row 1 only says for which place `school_alerts` is prepared.
 - **Secrets:** `ALERTS_IN_UA_TOKEN` is read only by `osvitni/alerts/sources/alerts_in_ua.py`; it
   never reaches templates, JS or JSON. Config comes from env / git-ignored `.env`.
 - **Language:** code, identifiers, commits in English; all user-facing UI text in Ukrainian.

@@ -403,12 +403,11 @@ body.landing main {
 .landing-card .dropzone .dz-icon { margin: 0; width: 44px; height: 44px; }
 .landing-card .dz-empty { display: flex; flex-direction: column; gap: 0.1rem; }
 .landing-card .dropzone.has-file .dz-empty { display: none; }
-.landing-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.9rem; }
-.landing-actions .btn-primary, .landing-actions .btn-ghost {
+.landing-actions { display: grid; gap: 0.75rem; margin-top: 0.9rem; }
+.landing-actions .btn-primary {
   display: inline-flex; justify-content: center; align-items: center; gap: 0.5rem; white-space: nowrap;
   height: 3rem; margin: 0; padding: 0 1rem; font-size: 1rem; font-weight: 700; border-radius: 12px; box-sizing: border-box;
 }
-.landing-actions .btn-ghost { border-width: 1px; }
 body.landing .wrap { max-width: 1200px; padding: 0 1.5rem; }
 .landing-card .alert-box { margin-bottom: 0.7rem; padding: 0.45rem 0.75rem; font-size: 0.86rem; }
 
@@ -418,7 +417,6 @@ body.landing .wrap { max-width: 1200px; padding: 0 1.5rem; }
 }
 @media (max-width: 480px) {
   .landing-card .pair { grid-template-columns: 1fr; }
-  .landing-actions { grid-template-columns: 1fr; }
 }
 
 .toast {
@@ -465,3 +463,8 @@ body.landing .wrap { max-width: 1200px; padding: 0 1.5rem; }
 .range-summary strong { color: var(--ink); }
 .chart-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; color: var(--ink-3); text-align: center; }
 .chart-empty[hidden] { display: none; }
+
+/* start screen */
+.landing-card [hidden] { display: none; }
+.landing-card #start-error { margin: 0.7rem 0 0; }
+.start-note { margin: 0.7rem 0 0; font-size: 0.84rem; }

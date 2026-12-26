@@ -5,7 +5,7 @@
   --header-bg: rgba(255,255,255,.85);
   --accent: #257de0; --accent-600: #1b64be; --accent-700: #0e3d7e; --accent-50: #eef5fe; --accent-100: #cce3fd;
   /* chart identity colours */
-  --s-blue: #4f86c6; --s-blue-light: #a9c6e6; --s-gray: #c9ccd2; --s-aqua: #4ea898; --s-orange: #e08a5c; --s-violet: #8576c4;
+  --s-blue: #4f86c6; --s-blue-light: #a9c6e6; --s-gray: #c9ccd2; --s-aqua: #4ea898; --s-aqua-light: #a9d6cc; --s-orange: #e08a5c; --s-violet: #8576c4;
   /* status — green = добре, yellow = так собі, red = погано */
   --good: #4f9d62; --good-ink: #006c10; --good-bg: #ecf9ee;
   --mid: #e3b54f;  --mid-ink: #6b4a00;  --mid-bg: #fff6e0;
@@ -20,7 +20,7 @@
   --ink: #eef0f4; --ink-2: #a3abb9; --ink-3: #7b8494; --line: #262b36; --control: #11141a; --control-line: #333a47;
   --header-bg: rgba(11,13,18,.8);
   --accent: #338ced; --accent-600: #6aabf1; --accent-700: #9dc8f7; --accent-50: #13233a; --accent-100: #1d3a5f;
-  --s-blue: #5a8fcc; --s-blue-light: #2c4a6e; --s-gray: #4a4d54; --s-aqua: #4a9e8f; --s-orange: #cc7e55; --s-violet: #8f82cc;
+  --s-blue: #5a8fcc; --s-blue-light: #2c4a6e; --s-gray: #4a4d54; --s-aqua: #4a9e8f; --s-aqua-light: #2b5f56; --s-orange: #cc7e55; --s-violet: #8f82cc;
   --good: #4f9d62; --good-ink: #7cc08c; --good-bg: #10271a;
   --mid: #d4a94a;  --mid-ink: #e6c47a;  --mid-bg: #2c2410;
   --bad: #c25b5b;  --bad-ink: #e08a8a;  --bad-bg: #2d1415;
@@ -129,9 +129,11 @@ button.chip { cursor: pointer; } button.chip:hover { border-color: var(--accent)
 .stack > div { min-width: 3px; cursor: pointer; transition: filter .15s; }
 .stack > div:hover { filter: brightness(1.08) saturate(1.1); }
 .breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: .75rem; }
-.bd { padding: .1rem 0; }
+.bd { padding: .1rem 0; display: flex; flex-direction: column; }
+.bd .val { margin-top: auto; }   /* числа на одній лінії, навіть коли назва займає два рядки */
 .bd .val, .bd .pct { padding-left: calc(12px + .35rem); }
-.bd .k { font-size: .8rem; color: var(--ink-2); display: flex; gap: .35rem; align-items: center; }
+.bd .k { font-size: .8rem; color: var(--ink-2); display: flex; gap: .35rem; align-items: flex-start; }
+.bd .k .swatch { margin-top: .25em; }
 .bd .val { font-size: 1.35rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 .bd .val small { font-size: .8rem; color: var(--ink-2); font-weight: 500; margin-left: .2rem; }
 .bd .pct { font-size: .8rem; color: var(--ink-3); }
@@ -323,3 +325,14 @@ dialog.drawer::backdrop { background: rgba(10,14,22,.45); backdrop-filter: blur(
 body.busy #report-grid { opacity: .55; }
 body.busy { cursor: progress; }
 .site-footer a { color: inherit; }
+
+/* вкладка «Мій розклад» */
+.seg[hidden], .scope[hidden], .part[hidden] { display: none; }
+.part { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; color: var(--ink-2); }
+.part select { padding: .25rem .5rem; border: 1px solid var(--control-line); border-radius: 8px; background: var(--control); color: var(--ink); font: inherit; cursor: pointer; }
+.site-header .btn { white-space: nowrap; }
+.site-header a.btn { color: var(--ink); text-decoration: none; }
+@media (max-width: 560px) {
+  .brand small, #open-settings span { display: none; }
+  .brand-mark { flex: none; }
+}

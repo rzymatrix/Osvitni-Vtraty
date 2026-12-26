@@ -52,10 +52,16 @@ Open http://127.0.0.1:5000/.
 .\.venv\Scripts\flask.exe --app osvitni run     # then open http://127.0.0.1:5000/
 ```
 
-- `/`: the whole school (tabs "Уся школа", "Класи", "Предмети", settings). The page only draws; the
-  server calculates (`/api/meta`, `/api/settings`, `/api/report`) by the rules of
-  «Методика розрахунку». Settings are kept in the database.
-- `/upload`: the older report for one class from the visitor's own file.
+- `/`: the start screen. A visitor uploads the timetable of one class or a whole school, picks the
+  oblast and raion, and goes to the dashboard with their own report open.
+- `/dashboard`: opens only from that form (a plain GET goes back to `/`) and shows only the
+  uploaded file. A whole school has the tabs "Уся школа", "Класи", "Предмети"; one class has its
+  groups and boys / girls. The kind of file is detected. The page only draws; the server calculates
+  (`/api/my-report`) by the rules of «Методика розрахунку».
+- The timetable and the settings live only in the open page: neither the server nor the browser
+  stores them. By default there is no remote learning; each visitor adds their own.
+- `/upload` (not linked any more): the older report for one class in any raion. A whole-school file uploaded here opens on
+  the dashboard with that raion's alerts.
 
 The timetable of all classes comes from the school program's Excel export (one sheet, "Клас - 5А"
 blocks). Importing a new file replaces the old timetable; teachers and rooms are not stored:

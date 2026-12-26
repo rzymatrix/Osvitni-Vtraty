@@ -1,6 +1,6 @@
 """Calculation settings (Методика §1.3): defaults, validation, JSON form. Pure.
 
-The JSON form is what the dashboard edits and the database keeps. An end date may be the word
+The JSON form is what the dashboard edits and sends with every report. An end date may be the word
 "today": it then moves with the calendar.
 """
 
@@ -44,23 +44,16 @@ class Settings:
     first_week_odd: bool = True  # the week of 1 September is an odd (непарний) one
 
 
-def default_json(class_grades: dict[str, int]) -> dict:
-    """The defaults of the Методика; `class_grades` maps class name -> grade."""
+def default_json() -> dict:
+    """The defaults for any school. Remote learning differs from school to school, so there is
+    none until the visitor describes their own."""
     return {
         "holidays": [{"name": "Осінні канікули", "from": "2026-10-26", "to": "2026-11-01"}],
         "shelter": "no",
         "remoteAlert": "no",
         "toShelter": 5,
         "back": 5,
-        "remote": [
-            {
-                "inPerson": 10,
-                "remote": 5,
-                "start": "2026-11-02",
-                "end": TODAY,
-                "classes": [name for name, grade in class_grades.items() if grade >= 9],
-            }
-        ],
+        "remote": [],
         "morningChain": "yes",
         "firstWeek": "odd",
     }

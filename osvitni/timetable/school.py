@@ -19,8 +19,8 @@ import re
 from dataclasses import dataclass
 from datetime import time
 
-from .model import EVEN, ODD
-from .parse import _DAYS, _RANGE, Table, TimetableError, _time
+from .model import EVEN, ODD, Lesson
+from .parse import _DAYS, _RANGE, Table, TimetableError, _time, lessons_from_rows
 
 _CLASS = re.compile(r"^клас\s*[-–—:]\s*(\d{1,2})\s*-?\s*(\S*)$", re.IGNORECASE)
 _PARITY = re.compile(r"\(\s*([пн])\s*\)", re.IGNORECASE)
@@ -98,6 +98,67 @@ def read_cell(lines: list[str]) -> list[tuple[str, str | None]]:
         elif found and parity:
             found[-1][1] = parity
     return list(dict.fromkeys((subject, parity) for subject, parity in found))
+
+
+def is_school_table(rows: Table) -> bool:
+    return any(row and _CLASS.match(row[0].strip()) for row in rows)
+
+
+def classes_to_json(classes: tuple[SchoolClass, ...]) -> list[dict]:
+    return [
+        {
+            "name": c.name,
+            "grade": c.grade,
+            "lessons": [
+                [x.weekday, f"{x.start:%H:%M}", f"{x.end:%H:%M}", x.subject, x.parity, x.no]
+                for x in c.lessons
+            ],
+        }
+        for c in classes
+    ]
+
+
+def classes_from_json(data) -> tuple[SchoolClass, ...]:
+    """Inverse of `classes_to_json`; the data comes back from the browser, so check it all."""
+    bad = TimetableError("Не вдалося прочитати розклад — завантажте файл ще раз.")
+    if not isinstance(data, list) or not 0 < len(data) <= 200:
+        raise bad
+    classes = []
+    for c in data:
+        if not isinstance(c, dict):
+            raise bad
+        name, grade, rows = c.get("name"), c.get("grade"), c.get("lessons")
+        if (
+            not isinstance(name, str) or not 0 < len(name) <= 20
+            or not isinstance(grade, int) or not isinstance(rows, list) or len(rows) > 500
+        ):  # fmt: skip
+            raise bad
+        lessons = []
+        for row in rows:
+            if not (isinstance(row, list) and len(row) == 6):
+                raise bad
+            if not isinstance(row[5], int) or not 0 <= row[5] <= 30:
+                raise bad
+            x = lessons_from_rows([row[:5]])[0]
+            lessons.append(ClassLesson(x.weekday, row[5], x.start, x.end, x.subject, x.parity))
+        classes.append(SchoolClass(name, grade, tuple(lessons)))
+    if len({c.name for c in classes}) != len(classes):
+        raise bad
+    return tuple(classes)
+
+
+def class_from_lessons(name: str, lessons: list[Lesson]) -> SchoolClass:
+    """A class made of a visitor's own lessons (Monday to Friday). Their file has no lesson
+    numbers: they come from the order of the start times over the whole week."""
+    lessons = [x for x in lessons if x.weekday < 5]
+    if not lessons:
+        raise TimetableError("У розкладі немає уроків з понеділка по п'ятницю.")
+    numbers = {start: no for no, start in enumerate(sorted({x.start for x in lessons}), start=1)}
+    found = [
+        ClassLesson(x.weekday, numbers[x.start], x.start, x.end, x.subject, x.parity)
+        for x in lessons
+    ]
+    return SchoolClass(name, 0, tuple(sorted(found, key=lambda x: (x.weekday, x.no))))
 
 
 def parse_school_table(rows: Table) -> SchoolTimetable:

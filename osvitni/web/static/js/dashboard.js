@@ -1,6 +1,6 @@
 "use strict";
 /* Дашборд «Освітні втрати». Дизайн і поведінка — з prototype-dashboard/index.html;
-   усі числа рахує сервер: /api/meta, /api/settings, /api/report. */
+   усі числа рахує сервер (/api/my-report) за розкладом, який завантажив користувач. */
 
 /* ======================= дати, формат ======================= */
 const DAY0 = Date.UTC(2026, 7, 1);           // день 0; дати на сторінці — номери днів від нього
@@ -23,8 +23,9 @@ const monday = d => d - (dow(d) + 6) % 7;
 const $ = id => document.getElementById(id);
 
 /* ======================= дані з сервера ======================= */
-let TODAY, CLASSES = [], SUBJECTS = [], BELLS = {};
+let TODAY, CLASSES = [], SUBJECTS = [];
 const SUBJ_CLASSES = new Map();   // предмет -> у скількох класах він є
+try { localStorage.removeItem("osvitni-my-timetable"); } catch (e) {}   // раніше розклад зберігався тут
 let S = null, DEFAULTS = null;    // налаштування розрахунку і їхні типові значення
 let PERIOD = null;                // { from, to }
 // classIds — вибір на вкладці «Класи» (спочатку порожній);
@@ -38,13 +39,13 @@ async function api(path, options) {
   if (!r.ok || !data) throw new Error(data?.error?.message || "Сервер повернув помилку.");
   return data;
 }
-const reports = new Map();        // адреса запиту -> звіт; очищується, коли змінюються налаштування
-async function loadReport(url) {
-  const R = await api(url);
+const reports = new Map();        // що вибрано -> звіт; очищується, коли змінюються налаштування
+async function loadReport(url, options, key) {
+  const R = await api(url, options);
   R.d0 = dayIdx(R.from); R.d1 = dayIdx(R.to);
   R.days = Object.fromEntries(Object.entries(R.days).map(([iso, x]) => [dayIdx(iso), x]));
   if (reports.size > 40) reports.clear();
-  reports.set(url, R);
+  reports.set(key, R);
   return R;
 }
 
@@ -84,13 +85,13 @@ function statCard(id, o) {
 let drawSeq = 0;
 function showMessage(text) { $("no-classes").textContent = text; $("no-classes").hidden = false; $("report-grid").hidden = true; }
 async function render() {
-  const school = VIEW.mode === "school", subjM = VIEW.mode === "subjects", seq = ++drawSeq;
+  const school = VIEW.mode === "school", subjM = VIEW.mode === "subjects", mine = VIEW.mode === "mine", seq = ++drawSeq;
   const ids = CLASSES.filter(c => curCls().includes(c.id)).map(c => c.id);
   const sids = subjM ? SUBJECTS.filter(n => VIEW.subjects.includes(n)) : [];
   const sTitle = sids.length === 1 ? "Статистика предмета" : "Статистика предметів";
   $("p-from").value = PERIOD.from; $("p-to").value = PERIOD.to;
   // нічого не вибрано — показуємо підказку замість звіту
-  const noSubj = subjM && !sids.length, noCls = !school && !ids.length;
+  const noSubj = subjM && !sids.length, noCls = !school && !mine && !ids.length;
   if (noSubj || noCls) {
     document.body.classList.remove("busy");
     showMessage(noSubj ? "Предмет не вибрано. Знайдіть і виберіть один або кілька предметів у списку вгорі."
@@ -99,14 +100,13 @@ async function render() {
       : `Статистика класів<span class="title-sub">класи не вибрано</span>`;
     return;
   }
-  const q = new URLSearchParams({ mode: VIEW.mode, from: PERIOD.from, to: PERIOD.to });
-  if (!school) ids.forEach(id => q.append("class", id));
-  sids.forEach(n => q.append("subject", n));
-  const url = "/api/report?" + q;
-  let R = reports.get(url);
+  const part = { from: PERIOD.from, to: PERIOD.to, group: MINE.group, sex: MINE.sex,
+    only: school || mine ? null : ids, subjects: subjM ? sids : null }, key = JSON.stringify(part);
+  let R = reports.get(key);
   if (!R) {
     document.body.classList.add("busy");
-    try { R = await loadReport(url); }
+    try { R = await loadReport("/api/my-report", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...part, settings: S, oblast: MINE.oblast, raion: MINE.raion, classes: MINE.classes, lessons: MINE.lessons }) }, key); }
     catch (e) { if (seq === drawSeq) { document.body.classList.remove("busy"); showMessage(e.message); } return; }
     if (seq !== drawSeq) return;   // поки сервер рахував, вибрали вже інше
   }
@@ -115,13 +115,15 @@ async function render() {
   draw(R, ids, sids, sTitle);
 }
 function draw(R, ids, sids, sTitle) {
-  const school = VIEW.mode === "school", subjM = VIEW.mode === "subjects";
+  const school = VIEW.mode === "school", subjM = VIEW.mode === "subjects", mine = VIEW.mode === "mine";
+  const one = mine ? CLASSES[0] : CLASSES.find(c => c.id === ids[0]);
   const many = school || subjM || R.classes > 1;
   // заголовок в одному рядку, перелік класів (і предметів) — у наступному
   const MAXIDS = 10, idList = ids.length === CLASSES.length ? `усі класи (${ids.length})`
     : ids.length > MAXIDS ? `${ids.slice(0, MAXIDS).join(", ")} і ще ${ids.length - MAXIDS}` : ids.join(", ");
   const sList = sids.length === SUBJECTS.length ? "усі предмети" : sids.length <= 3 ? sids.join(", ") : `${sids.length} ${plural(sids.length, "предмет", "предмети", "предметів")}`;
   $("title").innerHTML = school ? "Загальна статистика"
+    : mine ? "Мій розклад"
     : subjM ? `${sTitle}<span class="title-sub">${esc(sList)} · ${esc(idList)}</span>`
     : `${ids.length === 1 ? "Статистика класу" : "Статистика класів"}<span class="title-sub">${esc(idList)}</span>`;
   $("classes-card").hidden = !many || subjM;
@@ -130,6 +132,8 @@ function draw(R, ids, sids, sTitle) {
   $("subjects-card").className = "card " + (many ? "span-6" : "span-5");
   $("subj-cls-card").hidden = $("subj-when-card").hidden = !subjM;
   $("subj-cls-card").className = "card " + ($("subjects-card").hidden ? "span-12" : "span-6");
+  const place = [MINE.raion, MINE.oblast].filter(Boolean).join(", ");
+  $("data-note").textContent = $("data-note").title = `${place} · тривоги до ${R.alertsUntil || "—"}`;
   // period
   $("period-days").textContent = `${R.learningDays} ${plural(R.learningDays, "навчальний день", "навчальні дні", "навчальних днів")}`;
 
@@ -175,6 +179,7 @@ function draw(R, ids, sids, sTitle) {
     parts: [
       { n: "У класі", v: T.classroom, c: "var(--s-blue)", fmt: hrs, u: "" },
       ...(T.online > 0 ? [{ n: "Дистанційно", v: T.online, c: "var(--s-aqua)", fmt: hrs, u: "" }] : []),
+      ...(T.onlineAlert > 0 ? [{ n: "Дистанційно під час тривоги", v: T.onlineAlert, c: "var(--s-aqua-light)", fmt: hrs, u: "" }] : []),
       { n: "В укритті", v: T.shelter, c: "var(--s-orange)", fmt: hrs, u: "" },
       { n: "Перехід", v: T.trans, c: "var(--s-violet)", fmt: hrs, u: "" },
     ],
@@ -206,16 +211,16 @@ function draw(R, ids, sids, sTitle) {
       : (kind === "class" ? "Топ-5 класів за освітніми втратами" : "Топ-5 предметів за освітніми втратами");
     const shown = all ? items : items.slice(0, 5);
     const max = Math.max(1, ...shown.map(x => x.p));
-    return shown.map((x, i) => { const lv = lvlLoss(x.p), key = x.id || x.name, what = kind === "class" ? "класу" : "предмета"; return `
-      <li ${goAttrs(kind, key, `Відкрити статистику ${what} ${key}`)} data-tip="<b>${escT(x.name || x.id)}</b>Втрачено ${hrs1(x.lost)} год з ${hrs1(x.scheduled)} год · ${p1(x.p)}%<br>Натисніть, щоб відкрити статистику ${what}">
+    return shown.map((x, i) => { const lv = lvlLoss(x.p), key = x.id || x.name, what = kind === "class" ? "класу" : "предмета", plain = mine && kind === "subject"; return `
+      <li ${plain ? "" : goAttrs(kind, key, `Відкрити статистику ${what} ${key}`)} data-tip="<b>${escT(x.name || x.id)}</b>Втрачено ${hrs1(x.lost)} год з ${hrs1(x.scheduled)} год · ${p1(x.p)}%${plain ? "" : `<br>Натисніть, щоб відкрити статистику ${what}`}">
         <span class="rank">${i + 1}</span>
         <span class="name">${esc(x.name || x.id)}<small>${sub(x)}</small></span>
         <span class="hbar"><span class="track"><span class="fill" style="width:${x.p / max * 100}%;background:${stColor(lv)}"></span></span><span class="val">${p1(x.p)}%</span></span>
       </li>`; }).join("") || `<li class="muted">Немає уроків у вибраному періоді</li>`;
   };
   $("top-subjects").innerHTML = topList(R.bySubj, x => `${hrs1(x.lost)} год · ${x.hit} з ${x.n} уроків`, "subject");
-  if (!many) renderWeek(R, CLASSES.find(c => c.id === ids[0]));
-  renderDay(R, many ? null : CLASSES.find(c => c.id === ids[0]));
+  if (!many) renderWeek(R, one);
+  renderDay(R, many ? null : one);
   if (subjM) renderSubjectCards(R);
   if (many && !subjM) $("top-classes").innerHTML = topList(R.byCls, x => `${hrs1(x.lost)} год · ${x.hit} з ${x.n} уроків`, "class");
 
@@ -266,13 +271,14 @@ function renderWeek(R, c) {
   document.querySelector('[data-wk="-1"]').disabled = w0 <= wMin;
   document.querySelector('[data-wk="1"]').disabled = w0 >= wMax;
   const DN = ["Пн", "Вт", "Ср", "Чт", "Пт"];
+  const bells = Object.fromEntries(Object.values(R.days).flatMap(x => x.slots.map(s => [s.no, [s.start, s.end]])));
   const rows = Math.max(1, ...Object.values(R.days).flatMap(x => x.slots.map(s => s.no)));
   const cnt = { ok: 0, partial: 0, full: 0 };
   let html = `<div></div>`;
   for (let i = 0; i < 5; i++) { const d = w0 + i, day = R.days[d];
     const click = day ? ` data-day="${d}" role="button" tabindex="0" aria-label="Показати ${DN[i]} ${fmtDate(isoOf(d))} на часовій шкалі" data-tip="Натисніть, щоб побачити день на часовій шкалі"` : "";
     html += `<div class="wk-day${day && VIEW.day === d && VIEW.dayCls === c.id ? " sel" : ""}" style="grid-column:${i + 2};grid-row:1"${click}>${DN[i]}<small>${fmtDate(isoOf(d)).slice(0, 5)}</small>${day?.online ? `<span class="tag">дистанційно</span>` : ""}</div>`; }
-  for (let no = 1; no <= rows; no++) html += `<div class="wk-n" style="grid-column:1;grid-row:${no + 1}"><b>${no}</b>${BELLS[no] ? hhmm(BELLS[no][0]) : ""}</div>`;
+  for (let no = 1; no <= rows; no++) html += `<div class="wk-n" style="grid-column:1;grid-row:${no + 1}"><b>${no}</b>${bells[no] ? hhmm(bells[no][0]) : ""}</div>`;
   for (let i = 0; i < 5; i++) {
     const d = w0 + i, day = R.days[d], col = `grid-column:${i + 2}`;
     if (!day) {
@@ -303,7 +309,7 @@ $("schedule-card").addEventListener("keydown", e => {
   if (day && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDay(+day.dataset.day); }
 });
 function openDay(d) {
-  VIEW.day = d; VIEW.dayCls = VIEW.classIds.length === 1 ? VIEW.classIds[0] : null;
+  VIEW.day = d; VIEW.dayCls = VIEW.mode === "mine" ? CLASSES[0].id : VIEW.classIds.length === 1 ? VIEW.classIds[0] : null;
   render(); $("tip").classList.remove("on");
   $("day-card").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -357,7 +363,7 @@ function renderDay(R, c) {
       data-tip="<b>${l.no}. ${escT(slotName(l))}</b>${hhmm(l.start)}–${hhmm(l.end)} · ${ST_NAME[l.status]}${l.lost >= 1 ? `<br>втрачено ${Math.round(l.lost)} хв з ${l.len}` : ""}">${l.no}. ${esc(slotName(l))}<small>${hhmm(l.start)}–${hhmm(l.end)}${l.lost >= 1 ? ` · ${lostText(l)}` : ""}</small></div>`; }).join("");
   // доріжка 3: що робив клас — урок у класі / онлайн, а поверх нього перехід, укриття, навчання в укритті
   const KIND = online
-    ? { shelter: ["var(--s-orange)", S.remoteAlert === "yes" ? "Тривога (урок триває онлайн)" : "Тривога — урок зупинено"] }
+    ? { shelter: ["var(--s-aqua-light)", S.remoteAlert === "yes" ? "Тривога (урок триває онлайн)" : "Тривога — урок зупинено"] }
     : { trans: ["var(--s-violet)", "Перехід"], shelter: ["var(--s-orange)", S.shelter === "yes" ? "В укритті (урок триває)" : "В укритті (урок зупинено)"],
         learn: ["var(--s-aqua)", "Навчання в укритті (тривога до початку уроків)"] };
   const base0 = online ? ["var(--s-aqua)", "Дистанційний урок"] : ["var(--s-blue)", "Урок у класі"];
@@ -480,14 +486,15 @@ $("subj-all").addEventListener("click", () => {
 });
 // клік по рядку в топ-5 класів (і на «Загальній статистиці», і на вкладці «Класи») відкриває статистику цього одного класу
 function openClass(id) {
-  VIEW.classIds = [id]; setMode("class"); render();
+  VIEW.classIds = [id]; setMode("class");
+  render();
   $("tip").classList.remove("on");
   scrollTo({ top: 0, behavior: "smooth" });
 }
 function setMode(mode) {
   VIEW.mode = mode;
   document.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", x.dataset.mode === mode));
-  pick.hidden = mode === "school"; subjPick.hidden = mode !== "subjects";
+  pick.hidden = mode === "school" || mode === "mine"; subjPick.hidden = mode !== "subjects";
   setPickOpen(false); setSubjOpen(false); syncPick(); syncSubjPick();
 }
 // відкрити вкладку «Предмети» з одним предметом; з вкладки «Класи» беремо її класи, інакше — усі
@@ -514,6 +521,31 @@ $("theme").addEventListener("click", () => {
   document.documentElement.setAttribute("data-theme", d);
   try { localStorage.setItem("theme", d); } catch (e) {}
 });
+
+/* ======================= завантажений розклад ======================= */
+// один клас: { name, lessons, groups, sexes, group, sex }; уся школа: { name, classes }. oblast / raion — де ця школа.
+// Живе лише у відкритій сторінці: ні сервер, ні браузер розклад не зберігають.
+let MINE = null;
+function setMine(x) {
+  MINE = { group: "", sex: "", ...x };
+  CLASSES = MINE.classes ? MINE.classes.map(c => ({ id: c.name, grade: c.grade })) : [{ id: "Мій розклад", grade: 0 }];
+  for (const c of MINE.classes || []) for (const n of new Set(c.lessons.map(l => l[3]))) SUBJ_CLASSES.set(n, (SUBJ_CLASSES.get(n) || 0) + 1);
+  SUBJECTS = [...SUBJ_CLASSES.keys()].sort((a, b) => a.localeCompare(b, "uk"));
+  VIEW.subjCls = CLASSES.map(c => c.id);
+  $("modes").hidden = $("modes-label").hidden = !MINE.classes;
+  $("class-pick-quick").innerHTML = [["all", "Усі класи"], ...usedGroups()].map(([q, n]) => `<button type="button" data-pq="${q}">${n}</button>`).join("");
+  setMode(MINE.classes ? "school" : "mine");
+  syncMine();
+}
+function syncMine() {
+  const options = (list, value) => list.map(([v, n]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(n)}</option>`).join("");
+  const { groups = [], sexes = [] } = MINE;
+  $("mine-group").innerHTML = options([["", "Усі групи"], ...groups.map(g => [g, `${g} група`])], MINE.group);
+  $("mine-sex").innerHTML = options([["", "Усі"], ...sexes.map(x => [x.id, x.name])], MINE.sex);
+  $("mine-group-field").hidden = !groups.length; $("mine-sex-field").hidden = !sexes.length;
+}
+for (const [id, key] of [["mine-group", "group"], ["mine-sex", "sex"]])
+  $(id).addEventListener("change", e => { MINE[key] = e.target.value; VIEW.day = null; syncMine(); render(); });
 
 /* ======================= period (праворуч від заголовка) ======================= */
 let PRESETS = {};
@@ -584,7 +616,7 @@ function renderRules() {
         <span class="arrow">—</span>
         <label class="field">до<input type="date" value="${R.end}" data-r="${i}" data-rf="end"></label>
       </div>
-      <div class="scope">
+      <div class="scope"${MINE.classes ? "" : " hidden"}>
         <span class="scope-label">Для яких класів <span class="muted" style="font-weight:500" data-count>· вибрано ${R.classes.length} з ${CLASSES.length}</span></span>
         <div class="quick"><button type="button" data-r="${i}" data-rq="all">Усі класи</button>${usedGroups().map(([q, n]) => `<button type="button" data-r="${i}" data-rq="${q}">+ ${n}</button>`).join("")}<button type="button" data-r="${i}" data-rq="none">Очистити</button></div>
         <div class="cchips">${CLASSES.map(c => `<label class="cchip"><input type="checkbox" data-r="${i}" data-rc="${esc(c.id)}" ${R.classes.includes(c.id) ? "checked" : ""}><span>${esc(c.id)}</span></label>`).join("")}</div>
@@ -632,7 +664,7 @@ $("settings-form").addEventListener("click", e => {
   if (st) { const inp = $(st.dataset.step); inp.value = Math.max(0, Math.min(30, (+inp.value || 0) + +st.dataset.d)); inp.dispatchEvent(new Event("input", { bubbles: true })); }
 });
 $("reset-settings").onclick = () => { draft = openDates(JSON.parse(JSON.stringify(DEFAULTS))); fillForm(); };
-$("apply-settings").onclick = async () => {
+$("apply-settings").onclick = () => {
   const err = $("settings-err");
   const bad = msg => { err.textContent = msg; err.hidden = false; };
   for (const p of draft.holidays) if (!p.from || !p.to || p.from > p.to) return bad("Заповніть дати для всіх канікул (початок не пізніше кінця).");
@@ -640,38 +672,17 @@ $("apply-settings").onclick = async () => {
     if (!R.start || !R.end || R.start > R.end) return bad(`Модель ${i + 1}: вкажіть період — дату початку і кінця (початок не пізніше кінця).`);
     if (!R.classes.length) return bad(`Модель ${i + 1}: виберіть хоча б один клас.`);
   }
-  const btn = $("apply-settings"); btn.disabled = true;
-  try {
-    const saved = await api("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft) });
-    S = openDates(saved.settings); reports.clear(); dlg.close(); render();
-  } catch (e) { bad(e.message); }
-  finally { btn.disabled = false; }
+  S = draft; reports.clear(); dlg.close(); render();   // налаштування теж живуть лише у сторінці
 };
 
 /* ======================= запуск ======================= */
-// #class=7А (або #class=7А,7Б) відкриває вкладку «Класи», #subject=Хімія — «Предмети», #settings — налаштування
-function openFromHash() {
-  const h = decodeURIComponent(location.hash);
-  const list = key => (h.match(new RegExp(`${key}=([^&#]+)`))?.[1] || "").split(",");
-  const ids = list("class").filter(id => CLASSES.some(c => c.id === id)), names = list("subject").filter(n => SUBJECTS.includes(n));
-  if (names.length) { VIEW.subjects = names; if (ids.length) VIEW.subjCls = ids; setMode("subjects"); }
-  else if (ids.length) { VIEW.classIds = ids; setMode("class"); }
-  return h.includes("settings");
-}
 async function start() {
   try {
-    const [meta, settings] = await Promise.all([api("/api/meta"), api("/api/settings")]);
-    TODAY = meta.today; CLASSES = meta.classes; BELLS = meta.bells;
-    SUBJECTS = meta.subjects.map(x => x.name); meta.subjects.forEach(x => SUBJ_CLASSES.set(x.name, x.classes));
-    S = openDates(settings.settings); DEFAULTS = settings.defaults;
-    VIEW.subjCls = CLASSES.map(c => c.id);
+    const meta = await api("/api/meta");
+    TODAY = meta.today; DEFAULTS = meta.defaults; S = openDates(DEFAULTS);
     PERIOD = loadPeriod(meta.dataFrom); initPeriod(meta.dataFrom);
-    $("class-pick-quick").innerHTML = [["all", "Усі класи"], ...usedGroups()].map(([q, n]) => `<button type="button" data-pq="${q}">${n}</button>`).join("");
-    $("data-note").textContent = `${meta.timetable} · ${meta.school.area} · тривоги до ${meta.alertsUntil || "—"}`;
-    $("data-note").title = $("data-note").textContent;
+    setMine(JSON.parse($("mine-data").textContent));
   } catch (e) { showMessage(e.message); return; }
-  const settingsAsked = openFromHash();
-  syncPick(); syncSubjPick(); render();
-  if (settingsAsked) openSettings();
+  render();
 }
 start();

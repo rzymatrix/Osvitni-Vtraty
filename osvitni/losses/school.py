@@ -158,7 +158,10 @@ def school_report(q: Query, alerts: Iterable[Interval], s: Settings) -> dict:
         for c in q.classes for weekday in range(5) for parity in (ODD, EVEN)
     }  # fmt: skip
 
-    time_spent = dict.fromkeys(("classroom", "online", "shelter", "trans", "lost"), 0.0)
+    # §7.2; onlineAlert = alert time during remote lessons: at home, not in the school shelter
+    time_spent = dict.fromkeys(
+        ("classroom", "online", "onlineAlert", "shelter", "trans", "lost"), 0.0
+    )
     scheduled = 0
     statuses = {"ok": 0, "partial": 0, "full": 0}
     by_subject: dict[str, Tally] = {}
@@ -213,7 +216,7 @@ def school_report(q: Query, alerts: Iterable[Interval], s: Settings) -> dict:
                 scheduled += length
                 time_spent["lost"] += lost
                 time_spent["trans"] += r["tr"]
-                time_spent["shelter"] += r["sh"] + r["shL"]
+                time_spent["onlineAlert" if remote else "shelter"] += r["sh"] + r["shL"]
                 time_spent["online" if remote else "classroom"] += (
                     length - r["tr"] - r["sh"] - r["shL"]
                 )

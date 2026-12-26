@@ -98,10 +98,21 @@ def test_remote_days_have_no_way_to_the_shelter():
     r = report([alert(TUE, "10:40", "10:50")], Settings(remote=(model,)))  # Tuesday: remote
     assert losses(r) == [0, 0, 10, 0]
     assert r["T"]["trans"] == 0 and r["T"]["online"] == 170
+    # §7.2: the pupils are at home, so an alert is not time in the school shelter
+    assert r["T"]["shelter"] == 0 and r["T"]["onlineAlert"] == 10
     r = report(
         [alert(TUE, "10:40", "10:50")], Settings(remote=(model,), remote_alert_learning=True)
     )
-    assert r["T"]["lost"] == 0
+    assert r["T"]["lost"] == 0 and r["T"]["shelter"] == 0 and r["T"]["onlineAlert"] == 10
+
+
+def test_time_parts_of_remote_and_in_person_classes_add_up():
+    model = RemoteModel(1, 1, date(2026, 8, 31), date(2026, 9, 30), frozenset({"1-А"}))
+    classes = [school_class("1-А"), school_class("1-Б")]  # on Tuesday 1-А is remote, 1-Б is not
+    r = report([alert(TUE, "10:35", "10:50")], Settings(remote=(model,)), classes=classes)
+    assert r["T"]["onlineAlert"] == 15 and r["T"]["shelter"] == 10 and r["T"]["trans"] == 10
+    parts = ("classroom", "online", "onlineAlert", "shelter", "trans")
+    assert sum(r["T"][k] for k in parts) == r["T"]["scheduled"] == 360
 
 
 def test_remote_cycle_starts_on_monday_and_pauses_over_holidays():
