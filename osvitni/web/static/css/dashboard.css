@@ -29,7 +29,7 @@
 }
 * { box-sizing: border-box; }
 html { color-scheme: light; } [data-theme="dark"] { color-scheme: dark; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font); }
+body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font); }
 /* поки відкриті налаштування, основна сторінка не прокручується; місце під смугу прокрутки зарезервоване, щоб сторінка не стрибала */
 html { scrollbar-gutter: stable; }
 html:has(dialog.drawer[open]) { overflow: hidden; }
@@ -246,8 +246,9 @@ button.chip { cursor: pointer; } button.chip:hover { border-color: var(--accent)
 
 
 /* method */
-.method { font-size: .82rem; color: var(--ink-2); margin: 1.5rem 0 0; }
-.site-footer { margin-top: 3rem; padding: 2rem 0; border-top: 1px solid var(--line); color: var(--ink-2); font-size: .82rem; }
+/* same footer as on the start screen; stays at the bottom when the page is short */
+.site-footer { position: sticky; top: 100vh; margin-top: 3rem; padding: .5rem 0; border-top: 1px solid var(--line); color: var(--ink-2); font-size: .78rem; }
+.site-footer .wrap { display: flex; flex-wrap: wrap; gap: .5rem 2rem; justify-content: space-between; }
 
 .rules { display: grid; gap: .75rem; margin-bottom: .65rem; }
 .rule { background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: .9rem; display: grid; gap: .85rem; }
@@ -324,7 +325,7 @@ dialog.drawer::backdrop { background: rgba(10,14,22,.45); backdrop-filter: blur(
 #report-grid { transition: opacity .15s; }
 body.busy #report-grid { opacity: .55; }
 body.busy { cursor: progress; }
-.site-footer a { color: inherit; }
+.site-footer a { color: var(--accent-600); text-underline-offset: .125em; }
 
 /* вкладка «Мій розклад» */
 .seg[hidden], .scope[hidden], .part[hidden] { display: none; }

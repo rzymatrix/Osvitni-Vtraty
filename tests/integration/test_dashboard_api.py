@@ -38,9 +38,9 @@ CLASSES = classes_to_json(
 
 @pytest.fixture
 def client(conn, tmp_path):
-    # Tuesday 1 Sep, 08:30-09:15 Kyiv = the whole first lesson; Thursday has no source.
+    # Tuesday 1 Sep, 08:31-09:15 Kyiv = the first lesson from its 2nd minute; Thursday has no source.
     alert = SchoolAlert(
-        datetime(2026, 9, 1, 5, 30, tzinfo=UTC),
+        datetime(2026, 9, 1, 5, 31, tzinfo=UTC),
         datetime(2026, 9, 1, 6, 15, tzinfo=UTC),
         "red",
         ("x",),
@@ -85,8 +85,8 @@ def test_meta(client):
 
 def test_school_report(client):
     r = ask(client).get_json()
-    # Both classes lose lesson 1 (45 min); 5А's second lesson only 09:25 on: back by 09:20.
-    assert r["T"]["lost"] == 90 and r["T"]["scheduled"] == 180
+    # Both classes lose lesson 1 (44 min); 5А's second lesson only 09:25 on: back by 09:20.
+    assert r["T"]["lost"] == 88 and r["T"]["scheduled"] == 180
     assert r["L"] == {"ok": 2, "partial": 0, "full": 2, "total": 4}
     assert r["alerts"] == {"total": 1, "learn": 1, "out": 0} and r["days"] == {}
     assert r["alertsUntil"] == "04.09.2026 03:00"
@@ -95,8 +95,8 @@ def test_school_report(client):
 def test_one_class_has_its_days(client):
     r = ask(client, only=["5А"]).get_json()
     slots = r["days"]["2026-09-01"]["slots"]
-    assert [(x["no"], x["status"], x["lost"]) for x in slots] == [(1, "full", 45), (2, "ok", 0)]
-    assert r["days"]["2026-09-01"]["alerts"] == [[510, 555]]
+    assert [(x["no"], x["status"], x["lost"]) for x in slots] == [(1, "full", 44), (2, "ok", 0)]
+    assert r["days"]["2026-09-01"]["alerts"] == [[511, 555]]
 
 
 def test_subject_names_may_contain_commas(client):
@@ -121,7 +121,7 @@ def test_bad_requests_are_400(client, change):
 def test_settings_change_only_the_report_they_come_with(client, conn):
     changed = {**defaults(client), "shelter": "yes"}
     assert ask(client, settings=changed).get_json()["T"]["lost"] == 10  # the way there, twice
-    assert ask(client).get_json()["T"]["lost"] == 90
+    assert ask(client).get_json()["T"]["lost"] == 88
     assert conn.execute("SELECT COUNT(*) FROM school_settings").fetchone()[0] == 0
 
 

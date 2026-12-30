@@ -86,7 +86,7 @@
       <div class="period-top"><span class="period-label" id="period-label">Період аналізу</span><span class="period-days" id="period-days"></span></div>
       <div class="period-row">
         <input type="date" id="p-from" aria-label="Початок періоду">
-        <span class="dash">—</span>
+        <span class="dash">-</span>
         <input type="date" id="p-to" aria-label="Кінець періоду">
         <select id="p-preset" aria-label="Швидкий вибір періоду">
           <option value="">Швидкий вибір…</option>
@@ -167,17 +167,9 @@
     </section>
 
   </div>
-
-  <p class="method"><strong>Методика.</strong> Урок втрачає хвилини, коли через тривогу клас іде в укриття:
-    час переходу до укриття і назад втрачається завжди; час в укритті втрачається, лише якщо навчання в укритті не
-    проводиться. Якщо тривога почалася ще до початку навчального дня, діти одразу починають навчання в укритті: переходу до
-    укриття немає, і цей час не втрачається; після відбою втрачається лише перехід назад до класу. Тривога, що закінчилася
-    до початку уроків, на навчання не впливає. У дні дистанційного навчання переходу немає; час тривоги рахується як
-    втрачений, якщо в налаштуваннях не вказано, що дистанційні уроки під час тривог тривають. Канікули, вихідні та дні поза періодом не враховуються. Години навчання підсумовано по
-    вибраних класах; урок, на якому клас поділено на групи, рахується один раз. Для всього періоду використано чинний розклад.</p>
 </main>
 
-<footer class="site-footer"><div class="wrap">Дослідницький проєкт МАН 2026 · Дані про тривоги: <a href="https://github.com/Vadimkin/ukrainian-air-raid-sirens-dataset">архів ukrainian-air-raid-sirens-dataset</a> та <a href="https://alerts.in.ua/">alerts.in.ua</a> · <a href="{{ url_for('web.start') }}">Завантажити свій розклад</a></div></footer>
+{% include "_footer.html" %}
 
 <div id="tip" role="tooltip"></div>
 
@@ -217,7 +209,7 @@
 
     <div class="set">
       <div class="set-title"><span class="n">4</span> Дистанційне навчання</div>
-      <p class="set-desc">Задайте, як чергуються очне й дистанційне навчання, і для яких класів. Рахуємо в навчальних днях (пн–пт) від понеділка тижня, з якого починається модель; дні канікул не враховуються — після канікул чергування продовжується. Можна додати кілька моделей — якщо клас потрапляє в декілька, діє перша.</p>
+      <p class="set-desc">Задайте, як чергуються очне й дистанційне навчання, і для яких класів. Рахуємо в навчальних днях (пн-пт) від понеділка тижня, з якого починається модель; дні канікул не враховуються - після канікул чергування продовжується. Можна додати кілька моделей - якщо клас потрапляє в декілька, діє перша.</p>
       <div class="rules" id="remote"></div>
       <button type="button" class="add" data-add-rule>+ Додати модель</button>
     </div>
@@ -228,24 +220,6 @@
       <div class="choice">
         <label><input type="radio" name="remoteAlert" value="no"><div><b>Ні, урок зупиняється</b><span>Увесь час тривоги під час дистанційного уроку рахується як втрачений.</span></div></label>
         <label><input type="radio" name="remoteAlert" value="yes"><div><b>Так, уроки тривають дистанційно</b><span>Тривога не забирає час дистанційних уроків.</span></div></label>
-      </div>
-    </div>
-
-    <div class="set">
-      <div class="set-title"><span class="n">6</span> Тривоги поспіль зранку</div>
-      <p class="set-desc">Уроки почалися в укритті через ранкову тривогу, і одразу після її відбою почалася наступна. Чи триває навчання в укритті далі?</p>
-      <div class="choice">
-        <label><input type="radio" name="morningChain" value="yes"><div><b>Так, навчання триває</b><span>Час до останнього відбою не втрачається.</span></div></label>
-        <label><input type="radio" name="morningChain" value="no"><div><b>Ні, навчання зупиняється</b><span>Не втрачається лише час до першого відбою.</span></div></label>
-      </div>
-    </div>
-
-    <div class="set">
-      <div class="set-title"><span class="n">7</span> Парні й непарні тижні</div>
-      <p class="set-desc">Деякі уроки в розкладі чергуються через тиждень. Яким був тиждень 1 вересня?</p>
-      <div class="choice">
-        <label><input type="radio" name="firstWeek" value="odd"><div><b>Непарний</b><span id="wk-now-odd"></span></div></label>
-        <label><input type="radio" name="firstWeek" value="even"><div><b>Парний</b><span id="wk-now-even"></span></div></label>
       </div>
     </div>
     <p class="err" id="settings-err" hidden></p>

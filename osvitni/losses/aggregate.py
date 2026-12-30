@@ -46,7 +46,7 @@ def _make_buckets(first: date, last: date, unit: str) -> dict[date, Bucket]:
         if unit == "week":
             end = start + timedelta(days=6)
             lo, hi = max(start, first), min(end, last)
-            label = f"{lo.day:02d}.{lo.month:02d}–{hi.day:02d}.{hi.month:02d}"
+            label = f"{lo.day:02d}.{lo.month:02d}-{hi.day:02d}.{hi.month:02d}"
             nxt = start + timedelta(days=7)
         else:
             end = _month_end(start)

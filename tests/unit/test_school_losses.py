@@ -49,10 +49,10 @@ def losses(r, day=TUE):
 
 def test_the_worked_example_of_the_methodology():
     r = report([alert(TUE, "06:09", "09:24"), alert(TUE, "11:06", "12:08")])
-    assert losses(r) == [0, 4, 9, 38]
+    assert losses(r) == [45, 4, 9, 38]
     slots = r["days"]["2026-09-01"]["slots"]
-    assert [x["status"] for x in slots] == ["ok", "partial", "partial", "partial"]
-    assert r["T"]["lost"] == 51 and r["T"]["scheduled"] == 180
+    assert [x["status"] for x in slots] == ["full", "partial", "partial", "partial"]
+    assert r["T"]["lost"] == 96 and r["T"]["scheduled"] == 180
     parts = ("classroom", "online", "shelter", "trans")
     assert sum(r["T"][k] for k in parts) == 180  # §7.2: the parts add up to all lesson time
 
@@ -62,13 +62,25 @@ def test_an_alert_over_before_lessons_changes_nothing():
     assert r["T"]["lost"] == 0 and r["alerts"] == {"total": 1, "learn": 0, "out": 1}
 
 
-@pytest.mark.parametrize(("continues", "expected"), [(True, [0, 0]), (False, [15, 0])])
-def test_second_alert_right_after_a_morning_one(continues, expected):
+@pytest.mark.parametrize("start", ["07:00", "08:29"])
+def test_lessons_that_begin_in_the_shelter_have_no_way_there(start):
+    # The alert started before 08:30. The time in the shelter follows the setting.
+    for shelter_learning, lost in ((False, 35), (True, 5)):
+        r = report([alert(TUE, start, "09:00")], Settings(shelter_learning=shelter_learning))
+        assert losses(r) == [lost, 0, 0, 0]
+        assert r["T"]["trans"] == 5 and r["T"]["shelter"] == 30
+
+
+def test_an_alert_that_starts_with_the_first_bell_has_the_way_there():
+    r = report([alert(TUE, "08:30", "09:00")], Settings(shelter_learning=True))
+    assert losses(r) == [10, 0, 0, 0]
+
+
+def test_second_alert_right_after_a_morning_one_follows_the_general_rule():
     # 07:00-09:00, then 09:05: no time to go back and return, so the class stays in the shelter.
-    s = Settings(morning_learning_continues=continues)
-    r = report([alert(TUE, "07:00", "09:00"), alert(TUE, "09:05", "09:20")], s)
-    assert losses(r)[:2] == expected
-    assert r["T"]["trans"] == 0  # 09:20-09:25 is a break
+    alerts = [alert(TUE, "07:00", "09:00"), alert(TUE, "09:05", "10:00")]
+    assert losses(report(alerts)) == [45, 40, 0, 0]
+    assert losses(report(alerts, Settings(shelter_learning=True))) == [0, 5, 0, 0]
 
 
 def test_close_alerts_are_one_event_and_distant_ones_are_two():
@@ -143,10 +155,11 @@ def test_parallel_groups_count_once_in_totals_and_for_each_subject():
     assert both["T"]["scheduled"] == 45
 
 
-@pytest.mark.parametrize(("first_week_odd", "expected"), [(True, "Хімія"), (False, "Географія")])
-def test_odd_and_even_weeks(first_week_odd, expected):
+@pytest.mark.parametrize(("weeks", "expected"), [(0, "Хімія"), (1, "Географія"), (2, "Хімія")])
+def test_the_week_of_1_september_is_odd(weeks, expected):
     c = school_class(lessons=[lesson(1, 1, "Хімія", "odd"), lesson(1, 1, "Географія", "even")])
-    r = report([], Settings(first_week_odd=first_week_odd), classes=[c])
+    day = TUE + timedelta(weeks=weeks)
+    r = report([], classes=[c], first=day, last=day)
     assert [x["name"] for x in r["bySubj"]] == [expected]
 
 
@@ -181,7 +194,7 @@ def test_alerts_during_a_subjects_lessons():
 
 def test_breakdowns():
     c = school_class(lessons=[lesson(1, 1), lesson(2, 1)])
-    r = report([alert(TUE, "08:30", "09:15")], classes=[c], last=TUE + timedelta(days=1))
-    assert [(x["k"], x["lost"]) for x in r["when"]["dw"]] == [(2, 45), (3, 0)]
+    r = report([alert(TUE, "08:31", "09:15")], classes=[c], last=TUE + timedelta(days=1))
+    assert [(x["k"], x["lost"]) for x in r["when"]["dw"]] == [(2, 44), (3, 0)]
     assert [(x["k"], x["n"], x["hit"]) for x in r["when"]["mon"]] == [("2026-09", 2, 1)]
-    assert r["when"]["idx"][0]["p"] == 50
+    assert r["when"]["idx"][0]["p"] == pytest.approx(44 / 90 * 100, abs=0.1)

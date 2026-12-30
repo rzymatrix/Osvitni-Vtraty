@@ -133,7 +133,7 @@ function draw(R, ids, sids, sTitle) {
   $("subj-cls-card").hidden = $("subj-when-card").hidden = !subjM;
   $("subj-cls-card").className = "card " + ($("subjects-card").hidden ? "span-12" : "span-6");
   const place = [MINE.raion, MINE.oblast].filter(Boolean).join(", ");
-  $("data-note").textContent = $("data-note").title = `${place} · тривоги до ${R.alertsUntil || "—"}`;
+  $("data-note").textContent = $("data-note").title = `${place} · тривоги до ${R.alertsUntil || "-"}`;
   // period
   $("period-days").textContent = `${R.learningDays} ${plural(R.learningDays, "навчальний день", "навчальні дні", "навчальних днів")}`;
 
@@ -160,7 +160,7 @@ function draw(R, ids, sids, sTitle) {
     title: "Тривоги за період",
     sub: subjM ? `Скільки тривог припало на уроки ${subjWord}` : "Скільки тривог припало на навчальний час",
     value: nf0.format(A.total), unit: "тривог",
-    valueSub: `<b>${p1(pct(A.learn, A.total))}%</b> — під час уроків${subjM ? " " + subjWord : ""} · у середньому ${nf1.format(A.total / Math.max(1, R.d1 - R.d0 + 1))} на день`,
+    valueSub: `<b>${p1(pct(A.learn, A.total))}%</b> - під час уроків${subjM ? " " + subjWord : ""} · у середньому ${nf1.format(A.total / Math.max(1, R.d1 - R.d0 + 1))} на день`,
     parts: subjM ? [
       { n: `Під час уроків ${subjWord}`, v: A.learn, c: "var(--s-blue)", fmt: nf0.format, u: "" },
       { n: `Поза уроками ${subjWord}`, v: A.out, c: "var(--s-gray)", fmt: nf0.format, u: "" },
@@ -175,7 +175,7 @@ function draw(R, ids, sids, sTitle) {
     title: "Де діти провели час уроків",
     sub: subjM ? `Уроки ${sids.length === 1 ? "предмета" : "вибраних предметів"} · ${R.byCls.length} ${plural(R.byCls.length, "клас", "класи", "класів")}` : school ? `Сумарно по всіх ${R.classes} класах` : many ? `Сумарно по ${R.classes} вибраних ${plural(R.classes, "класу", "класах", "класах")}` : "Години уроків за розкладом",
     value: hrs(T.scheduled), unit: hw(T.scheduled),
-    valueSub: `з них <b>${p1(pct(T.shelter + T.trans, T.scheduled))}%</b> — в укритті та на переходах`,
+    valueSub: `з них <b>${p1(pct(T.shelter + T.trans, T.scheduled))}%</b> - в укритті та на переходах`,
     parts: [
       { n: "У класі", v: T.classroom, c: "var(--s-blue)", fmt: hrs, u: "" },
       ...(T.online > 0 ? [{ n: "Дистанційно", v: T.online, c: "var(--s-aqua)", fmt: hrs, u: "" }] : []),
@@ -243,7 +243,7 @@ const rowsOf = (list, label) => list.map(a => ({ ...a, label: label(a.k) }));
 function renderSubjectCards(R) {
   const byCls = R.byCls.map(r => ({ ...r, k: r.id, label: r.id, go: goAttrs("class", r.id, `Відкрити статистику класу ${r.id}`) }));
   const worst = byCls[0], best = byCls[byCls.length - 1];
-  $("subj-cls-sub").textContent = (byCls.length > 1 ? `Найбільше втрачає ${worst.id} (${p1(worst.p)}%), найменше — ${best.id} (${p1(best.p)}%). ` : "")
+  $("subj-cls-sub").textContent = (byCls.length > 1 ? `Найбільше втрачає ${worst.id} (${p1(worst.p)}%), найменше - ${best.id} (${p1(best.p)}%). ` : "")
     + "Натисніть на клас, щоб відкрити його статистику";
   $("subj-cls").innerHTML = barRows(byCls, byCls.length > 8 && $("subjects-card").hidden ? "two" : "");
   const W = R.when;
@@ -257,16 +257,16 @@ const hhmm = m => { m = Math.floor(m + 1e-6); return `${String(Math.floor(m / 60
 const ST_NAME = { ok: "Не втрачено", partial: "Втрачено частково", full: "Втрачено повністю", pending: "Ще немає даних" };
 const slotName = x => x.subjects.join(" / ");   // паралельні групи — через «/»
 const lostText = x => x.lost >= 1 ? `−${Math.round(x.lost)} хв` : "";
-// парність тижня: відлік від тижня 1 вересня, за налаштуванням
+// парність тижня: тиждень 1 вересня - непарний
 function weekParity(d) {
   const y = +TODAY.slice(0, 4) - (+TODAY.slice(5, 7) < 8 ? 1 : 0), n = Math.round((monday(d) - monday(dayIdx(`${y}-09-01`))) / 7);
-  return (n % 2 === 0) === (S.firstWeek === "odd") ? "непарний" : "парний";
+  return n % 2 === 0 ? "непарний" : "парний";
 }
 function renderWeek(R, c) {
   const wMin = monday(R.d0), wMax = monday(R.d1);
   if (VIEW.week == null || VIEW.week < wMin || VIEW.week > wMax) VIEW.week = wMax;   // за замовчуванням — останній тиждень періоду
   const w0 = VIEW.week;
-  $("wk-label").textContent = `${fmtDate(isoOf(w0)).slice(0, 5)} – ${fmtDate(isoOf(w0 + 4))}`;
+  $("wk-label").textContent = `${fmtDate(isoOf(w0)).slice(0, 5)} - ${fmtDate(isoOf(w0 + 4))}`;
   $("wk-sub").textContent = `Як пройшов кожен урок за розкладом · ${weekParity(w0)} тиждень`;
   document.querySelector('[data-wk="-1"]').disabled = w0 <= wMin;
   document.querySelector('[data-wk="1"]').disabled = w0 >= wMax;
@@ -289,9 +289,8 @@ function renderWeek(R, c) {
     for (const x of day.slots) {
       const known = x.status !== "pending"; if (known) cnt[x.status]++;
       const det = !known ? "урок ще не закінчився або тривоги за цей час ще не завантажено"
-        : (x.lost < 1 ? "без втрат" : `втрачено ${Math.round(x.lost)} хв з ${x.len}` + (day.online ? "" : ` (перехід ${Math.round(x.tr)}, укриття ${Math.round(x.sh)})`))
-          + (x.shL >= 1 ? `<br>навчалися в укритті ${Math.round(x.shL)} хв (тривога почалася до уроків)` : "");
-      html += `<div class="sl ${x.status}" style="${col};grid-row:${x.no + 1}" data-day="${d}" data-tip="<b>${escT(slotName(x))}</b>${hhmm(x.start)}–${hhmm(x.end)} · ${ST_NAME[x.status]}<br>${det}<br><i>Натисніть, щоб побачити день на часовій шкалі</i>">${esc(slotName(x))}${known && x.lost >= 1 ? `<small>${lostText(x)}</small>` : ""}</div>`;
+        : (x.lost < 1 ? "без втрат" : `втрачено ${Math.round(x.lost)} хв з ${x.len}` + (day.online ? "" : ` (перехід ${Math.round(x.tr)}, укриття ${Math.round(x.sh)})`));
+      html += `<div class="sl ${x.status}" style="${col};grid-row:${x.no + 1}" data-day="${d}" data-tip="<b>${escT(slotName(x))}</b>${hhmm(x.start)}-${hhmm(x.end)} · ${ST_NAME[x.status]}<br>${det}<br><i>Натисніть, щоб побачити день на часовій шкалі</i>">${esc(slotName(x))}${known && x.lost >= 1 ? `<small>${lostText(x)}</small>` : ""}</div>`;
     }
   }
   $("wk-grid").innerHTML = html;
@@ -355,21 +354,20 @@ function renderDay(R, c) {
   // доріжка 1: тривоги
   const ticks = marks.map(m => `<span class="tl-tick" style="left:${X(m)}%">${hhmm(m)}</span>`).join("");
   const aBlocks = near.map(([a, b]) => `<div class="tl-b alert${a < a0 ? " cut-l" : ""}${b > a1 ? " cut-r" : ""}" style="${pos(a, b)}"
-      data-tip="<b>Тривога</b>${when(a)} – ${when(b)} · ${dur(b - a)}">${when(a)}–${when(b)}</div>`).join("");
+      data-tip="<b>Тривога</b>${when(a)} - ${when(b)} · ${dur(b - a)}">${when(a)}-${when(b)}</div>`).join("");
   // доріжка 2: уроки
   const lBlocks = lessons.map(l => {
     if (l.end <= a0 || l.start >= a1) return "";
     return `<div class="tl-b ${l.status}${l.end > a1 ? " cut-r" : ""}" style="${pos(l.start, l.end)}"
-      data-tip="<b>${l.no}. ${escT(slotName(l))}</b>${hhmm(l.start)}–${hhmm(l.end)} · ${ST_NAME[l.status]}${l.lost >= 1 ? `<br>втрачено ${Math.round(l.lost)} хв з ${l.len}` : ""}">${l.no}. ${esc(slotName(l))}<small>${hhmm(l.start)}–${hhmm(l.end)}${l.lost >= 1 ? ` · ${lostText(l)}` : ""}</small></div>`; }).join("");
-  // доріжка 3: що робив клас — урок у класі / онлайн, а поверх нього перехід, укриття, навчання в укритті
+      data-tip="<b>${l.no}. ${escT(slotName(l))}</b>${hhmm(l.start)}-${hhmm(l.end)} · ${ST_NAME[l.status]}${l.lost >= 1 ? `<br>втрачено ${Math.round(l.lost)} хв з ${l.len}` : ""}">${l.no}. ${esc(slotName(l))}<small>${hhmm(l.start)}-${hhmm(l.end)}${l.lost >= 1 ? ` · ${lostText(l)}` : ""}</small></div>`; }).join("");
+  // доріжка 3: що робив клас — урок у класі / онлайн, а поверх нього перехід і укриття
   const KIND = online
-    ? { shelter: ["var(--s-aqua-light)", S.remoteAlert === "yes" ? "Тривога (урок триває онлайн)" : "Тривога — урок зупинено"] }
-    : { trans: ["var(--s-violet)", "Перехід"], shelter: ["var(--s-orange)", S.shelter === "yes" ? "В укритті (урок триває)" : "В укритті (урок зупинено)"],
-        learn: ["var(--s-aqua)", "Навчання в укритті (тривога до початку уроків)"] };
+    ? { shelter: ["var(--s-aqua-light)", S.remoteAlert === "yes" ? "Тривога (урок триває онлайн)" : "Тривога - урок зупинено"] }
+    : { trans: ["var(--s-violet)", "Перехід"], shelter: ["var(--s-orange)", S.shelter === "yes" ? "В укритті (урок триває)" : "В укритті (урок зупинено)"] };
   const base0 = online ? ["var(--s-aqua)", "Дистанційний урок"] : ["var(--s-blue)", "Урок у класі"];
-  const act = lessons.map(l => `<div class="tl-b act" style="${pos(l.start, l.end)};background:${base0[0]}" data-tip="<b>${base0[1]}</b>${hhmm(l.start)}–${hhmm(l.end)}"></div>`).join("")
+  const act = lessons.map(l => `<div class="tl-b act" style="${pos(l.start, l.end)};background:${base0[0]}" data-tip="<b>${base0[1]}</b>${hhmm(l.start)}-${hhmm(l.end)}"></div>`).join("")
     + segs.map(([k, a, b]) => { if (b <= a || !KIND[k]) return "";
-        return `<div class="tl-b act" style="${pos(a, b)};background:${KIND[k][0]}" data-tip="<b>${KIND[k][1]}</b>${when(a)} – ${when(b)} · ${dur(b - a)}"></div>`; }).join("");
+        return `<div class="tl-b act" style="${pos(a, b)};background:${KIND[k][0]}" data-tip="<b>${KIND[k][1]}</b>${when(a)} - ${when(b)} · ${dur(b - a)}"></div>`; }).join("");
   $("day-tl").innerHTML = `
     <div class="tl-row"><div></div><div class="tl-track axis">${ticks}</div></div>
     <div class="tl-row"><div class="tl-lab">Тривоги</div><div class="tl-track">${grid}${aBlocks}</div></div>
@@ -382,7 +380,7 @@ function renderDay(R, c) {
   // тривоги цього дня, що не потрапили на шкалу 08:30–16:00
   const far = dayAlerts.filter(([a, b]) => !(a < a1 && b > a0));
   $("day-note").hidden = !far.length;
-  $("day-note").textContent = far.length ? `Інші тривоги цього дня, поза шкалою 08:30–16:00: ${far.map(([a, b]) => `${when(a)}–${when(b)}`).join(", ")}.` : "";
+  $("day-note").textContent = far.length ? `Інші тривоги цього дня, поза шкалою 08:30-16:00: ${far.map(([a, b]) => `${when(a)}-${when(b)}`).join(", ")}.` : "";
   // ‹ › неактивні на краях періоду
   const has = step => { let x = d + step; while (x >= R.d0 && x <= R.d1 && !R.days[x]) x += step; return !!R.days[x]; };
   card.querySelector('[data-dstep="-1"]').disabled = !has(-1);
@@ -416,7 +414,7 @@ function syncPick() {
   $("class-pick-chips").innerHTML = CLASSES.map(c => `<label class="cchip"><input type="checkbox" data-pc="${esc(c.id)}" ${ids.includes(c.id) ? "checked" : ""}><span>${esc(c.id)}</span></label>`).join("");
 }
 // швидкі групи класів; показуємо лише ті, що є в розкладі
-const GROUPS = [["1-4", "1–4 класи", 1, 4], ["5-9", "5–9 класи", 5, 9], ["10-11", "10–11 класи", 10, 11]];
+const GROUPS = [["1-4", "1-4 класи", 1, 4], ["5-9", "5-9 класи", 5, 9], ["10-11", "10-11 класи", 10, 11]];
 const usedGroups = () => GROUPS.filter(([, , a, b]) => CLASSES.some(c => c.grade >= a && c.grade <= b));
 function groupIds(q) {
   const g = GROUPS.find(x => x[0] === q);
@@ -599,7 +597,7 @@ function updateRule(i) {
 }
 function renderRules() {
   const host = $("remote");
-  if (!draft.remote.length) { host.innerHTML = `<div class="empty-list">Дистанційного навчання не було — усі класи навчалися очно</div>`; return; }
+  if (!draft.remote.length) { host.innerHTML = `<div class="empty-list">Дистанційного навчання не було - усі класи навчалися очно</div>`; return; }
   host.innerHTML = draft.remote.map((R, i) => `
     <div class="rule" data-rule="${i}">
       <div class="rule-head"><b>Модель ${i + 1}</b>
@@ -613,7 +611,7 @@ function renderRules() {
       </div>
       <div class="alt">
         <label class="field">Період з<input type="date" value="${R.start}" data-r="${i}" data-rf="start"></label>
-        <span class="arrow">—</span>
+        <span class="arrow">-</span>
         <label class="field">до<input type="date" value="${R.end}" data-r="${i}" data-rf="end"></label>
       </div>
       <div class="scope"${MINE.classes ? "" : " hidden"}>
@@ -629,14 +627,10 @@ function nextHolidayName(list) {
   const used = new Set(list.map(h => (h.name || "").trim().toLowerCase()));
   return HOLIDAY_NAMES.find(n => !used.has(n.toLowerCase())) || "Канікули";
 }
-const CHOICES = ["shelter", "remoteAlert", "morningChain", "firstWeek"];
+const CHOICES = ["shelter", "remoteAlert"];
 function fillForm() {
   $("f-to-shelter").value = draft.toShelter; $("f-back").value = draft.back;
   for (const name of CHOICES) document.querySelectorAll(`input[name="${name}"]`).forEach(r => r.checked = r.value === draft[name]);
-  // щоб легко перевірити парність: яким за цього вибору є поточний тиждень
-  const now = weekParity(dayIdx(TODAY)), other = now === "парний" ? "непарний" : "парний", same = S.firstWeek === "odd";
-  $("wk-now-odd").textContent = `Тоді цей тиждень — ${same ? now : other}.`;
-  $("wk-now-even").textContent = `Тоді цей тиждень — ${same ? other : now}.`;
   periodRows("holidays"); renderRules();
 }
 $("settings-form").addEventListener("input", e => {
@@ -669,7 +663,7 @@ $("apply-settings").onclick = () => {
   const bad = msg => { err.textContent = msg; err.hidden = false; };
   for (const p of draft.holidays) if (!p.from || !p.to || p.from > p.to) return bad("Заповніть дати для всіх канікул (початок не пізніше кінця).");
   for (const [i, R] of draft.remote.entries()) {
-    if (!R.start || !R.end || R.start > R.end) return bad(`Модель ${i + 1}: вкажіть період — дату початку і кінця (початок не пізніше кінця).`);
+    if (!R.start || !R.end || R.start > R.end) return bad(`Модель ${i + 1}: вкажіть період - дату початку і кінця (початок не пізніше кінця).`);
     if (!R.classes.length) return bad(`Модель ${i + 1}: виберіть хоча б один клас.`);
   }
   S = draft; reports.clear(); dlg.close(); render();   // налаштування теж живуть лише у сторінці

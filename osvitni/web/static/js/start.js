@@ -38,7 +38,7 @@
   });
 
   form.addEventListener("submit", function (e) {
-    var problem = !input.files[0] ? "Спершу виберіть файл розкладу." : !oblast.value ? "Оберіть область." : !raion.value ? "Оберіть район." : "";
+    var problem = !input.files[0] ? "Спершу завантажте файл розкладу." : !oblast.value ? "Оберіть область." : !raion.value ? "Оберіть район." : "";
     showError(problem);
     if (problem) e.preventDefault(); else submit.disabled = true;
   });

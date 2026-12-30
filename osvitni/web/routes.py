@@ -204,17 +204,17 @@ def _view_state(form: dict, subjects) -> dict:
 
 def _lessons_from_json(text: str):
     if len(text) > MAX_BYTES:
-        raise ValidationError("Розклад завеликий — завантажте файл ще раз.")
+        raise ValidationError("Розклад завеликий - завантажте файл ще раз.")
     try:
         rows = json.loads(text)
     except ValueError as exc:
-        raise ValidationError("Не вдалося прочитати розклад — завантажте файл ще раз.") from exc
+        raise ValidationError("Не вдалося прочитати розклад - завантажте файл ще раз.") from exc
     return lessons_from_rows(rows)
 
 
 def _lessons_from(upload):
     if not (upload and upload.filename):
-        raise ValidationError("Завантажте файл розкладу (Excel або CSV).")
+        raise ValidationError("Завантажте файл розкладу (.xlsx або .csv).")
     return parse_upload(upload.filename, upload.read(MAX_BYTES + 1))
 
 

@@ -14,7 +14,7 @@ OCC = [
 
 def test_weeks_are_monday_based_and_clipped_to_period():
     weeks = by_period(OCC, [], date(2026, 12, 1), date(2026, 12, 9), "week")
-    assert [w.label for w in weeks] == ["01.12–06.12", "07.12–09.12"]
+    assert [w.label for w in weeks] == ["01.12-06.12", "07.12-09.12"]
 
 
 def test_months_sum_minutes_and_count_alerts_by_kyiv_date():

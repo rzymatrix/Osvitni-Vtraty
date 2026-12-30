@@ -220,3 +220,37 @@ def test_slash_separated_marks():
         ("Технології (хлопці)", None),
         ("Технології (дівчата)", None),
     ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'Час,Пн,Вт\n08:30-09:15,"Мова, література",Хімія',
+        "Час;Пн;Вт\n08:30-09:15;Мова, література;Хімія",
+        'sep=;\nЧас;Пн;Вт\n08:30-09:15;"Мова, література";Хімія',
+        'Пн, 08:30, 09:15, "Мова, література"\nВт, 08:30, 09:15, Хімія',
+        "Пн, 08:30, 09:15, Мова, література\nВт; 08:30; 09:15; Хімія",
+    ],
+)
+def test_a_comma_in_a_name_does_not_move_lessons(text):
+    assert [(x.weekday, x.subject) for x in parse_timetable(text)] == [
+        (0, "Мова, література"),
+        (1, "Хімія"),
+    ]
+
+
+def test_a_line_break_in_a_quoted_cell_separates_groups():
+    lessons = parse_timetable('Час;Пн;Вт\n08:30-09:15;"Хімія\nФізика";Мова')
+    assert [x.subject for x in lessons] == ["Хімія", "Фізика", "Мова"]
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("Час,Пн,Вт\n08:30-09:15,Мова, література,Хімія", "Рядок 2: клітинок більше"),
+        ('Час;Пн;Вт\n08:30-09:15;"Мова;Хімія', "лапки"),
+    ],
+)
+def test_ambiguous_csv_is_rejected(text, message):
+    with pytest.raises(TimetableError, match=message):
+        parse_timetable(text)

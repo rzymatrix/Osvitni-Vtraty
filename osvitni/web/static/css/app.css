@@ -467,4 +467,3 @@ body.landing .wrap { max-width: 1200px; padding: 0 1.5rem; }
 /* start screen */
 .landing-card [hidden] { display: none; }
 .landing-card #start-error { margin: 0.7rem 0 0; }
-.start-note { margin: 0.7rem 0 0; font-size: 0.84rem; }

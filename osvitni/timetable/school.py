@@ -120,7 +120,7 @@ def classes_to_json(classes: tuple[SchoolClass, ...]) -> list[dict]:
 
 def classes_from_json(data) -> tuple[SchoolClass, ...]:
     """Inverse of `classes_to_json`; the data comes back from the browser, so check it all."""
-    bad = TimetableError("Не вдалося прочитати розклад — завантажте файл ще раз.")
+    bad = TimetableError("Не вдалося прочитати розклад - завантажте файл ще раз.")
     if not isinstance(data, list) or not 0 < len(data) <= 200:
         raise bad
     classes = []

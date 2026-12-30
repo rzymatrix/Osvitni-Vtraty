@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
-{% block title %}Втрати — {{ raion or oblast }} — Освітні втрати{% endblock %}
+{% block title %}Втрати - {{ raion or oblast }} - Освітні втрати{% endblock %}
 {% block header_action %}
 <a class="header-link" href="{{ url_for('web.index') }}">{{ ui.icon("back", 16) }} Новий розрахунок</a>
 {% endblock %}
@@ -11,7 +11,7 @@
     <h1>Втрати навчального часу через тривоги</h1>
     <div class="chips">
       <span class="chip">{{ ui.icon("pin", 15) }} <b>{% if raion %}{{ raion }}, {% endif %}{{ oblast }}</b></span>
-      <span class="chip">{{ ui.icon("calendar", 15) }} <b>{{ first.strftime('%d.%m.%Y') }} — {{ last.strftime('%d.%m.%Y') }}</b></span>
+      <span class="chip">{{ ui.icon("calendar", 15) }} <b>{{ first.strftime('%d.%m.%Y') }} - {{ last.strftime('%d.%m.%Y') }}</b></span>
       <span class="chip">{{ ui.icon("sheet", 15) }} {% if source_name %}<b>{{ source_name }}</b> · {% endif %}{{ r.subjects|length }} предметів, {{ ui.num(r.lessons | sum(attribute='per_week')) }} уроків на тиждень</span>
     </div>
     {% if filters.groups or filters.sexes %}
@@ -54,7 +54,7 @@
   {% if view.gaps %}
   <div class="alert-box" role="note">{{ ui.icon("warn") }}<div><strong>Неповні дані.</strong>
     В архіві немає записів про тривоги за
-    {% for a, b in view.gaps %}{{ a.strftime('%d.%m') }}–{{ b.strftime('%d.%m.%Y') }}{% if not loop.last %} і {% endif %}{% endfor %},
+    {% for a, b in view.gaps %}{{ a.strftime('%d.%m') }}-{{ b.strftime('%d.%m.%Y') }}{% if not loop.last %} і {% endif %}{% endfor %},
     тому втрати за ці дні занижені.</div></div>
   {% endif %}
 
@@ -132,7 +132,7 @@
           <div class="table-wrap"><table class="data">
             <thead><tr><th>День</th><th>Час</th><th class="n">Проведено</th><th class="n">З тривогою</th><th class="n">Втрачено, хв</th></tr></thead>
             <tbody>{% for l in lessons %}
-              <tr><td>{{ weekdays[l.weekday] }}{% if l.parity %} <span class="badge parity">{{ parity_labels[l.parity] }}</span>{% endif %}</td><td class="num">{{ l.start }}–{{ l.end }}</td><td class="n">{{ l.occurrences }}</td>
+              <tr><td>{{ weekdays[l.weekday] }}{% if l.parity %} <span class="badge parity">{{ parity_labels[l.parity] }}</span>{% endif %}</td><td class="num">{{ l.start }}-{{ l.end }}</td><td class="n">{{ l.occurrences }}</td>
                 <td class="n">{{ l.affected }}</td><td class="n">{{ "%.0f"|format(l.lost_minutes) }}</td></tr>
             {% endfor %}</tbody>
           </table></div>
@@ -214,12 +214,12 @@
   </section>
 
   <p class="method"><strong>Методика.</strong> Урок втрачає кожну хвилину, коли в районі школи (або в усій
-    області; для міст без районів, як Київ, — у всьому місті) діє повітряна тривога; накладені тривоги не
-    рахуються двічі. Тривоги лише на рівні громади не враховано. Канікули й свята поки не враховано —
-    урок вважається проведеним у кожен відповідний день тижня періоду (уроки з позначкою (п) / (н) — лише
-    на парних / непарних тижнях; тиждень 1 вересня — непарний). Для однієї групи (або лише хлопців чи
-    дівчат) враховано спільні уроки класу та уроки саме цієї частини класу; «разом» — уроки груп (хлопців і
-    дівчат) обʼєднано в один предмет: паралельні уроки рахуються один раз, уроки в різний час — додаються.</p>
+    області; для міст без районів, як Київ, - у всьому місті) діє повітряна тривога; накладені тривоги не
+    рахуються двічі. Тривоги лише на рівні громади не враховано. Канікули й свята поки не враховано -
+    урок вважається проведеним у кожен відповідний день тижня періоду (уроки з позначкою (п) / (н) - лише
+    на парних / непарних тижнях; тиждень 1 вересня - непарний). Для однієї групи (або лише хлопців чи
+    дівчат) враховано спільні уроки класу та уроки саме цієї частини класу; «разом» - уроки груп (хлопців і
+    дівчат) обʼєднано в один предмет: паралельні уроки рахуються один раз, уроки в різний час - додаються.</p>
 </div>
 <script id="chart-data" type="application/json">{{ chart_data | tojson }}</script>
 {% endblock %}

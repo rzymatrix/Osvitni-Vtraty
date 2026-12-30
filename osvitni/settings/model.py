@@ -39,9 +39,6 @@ class Settings:
     to_shelter: int = 5  # minutes
     from_shelter: int = 5
     remote: tuple[RemoteModel, ...] = field(default=())
-    # A second alert right after a morning one: the class goes on learning in the shelter.
-    morning_learning_continues: bool = True
-    first_week_odd: bool = True  # the week of 1 September is an odd (непарний) one
 
 
 def default_json() -> dict:
@@ -54,8 +51,6 @@ def default_json() -> dict:
         "toShelter": 5,
         "back": 5,
         "remote": [],
-        "morningChain": "yes",
-        "firstWeek": "odd",
     }
 
 
@@ -135,8 +130,6 @@ def clean_json(data, class_names: list[str], today: date) -> dict:
         "toShelter": _int(data.get("toShelter"), 0, 30, "До укриття"),
         "back": _int(data.get("back"), 0, 30, "З укриття"),
         "remote": remote,
-        "morningChain": _choice(data, "morningChain", yes_no, "Тривоги поспіль зранку"),
-        "firstWeek": _choice(data, "firstWeek", ("odd", "even"), "Парність тижнів"),
     }
 
 
@@ -161,6 +154,4 @@ def from_json(data: dict, today: date) -> Settings:
             )  # fmt: skip
             for m in data["remote"]
         ),
-        morning_learning_continues=data["morningChain"] == "yes",
-        first_week_odd=data["firstWeek"] == "odd",
     )

@@ -21,7 +21,7 @@ FULL_SHARE = 0.9  # §6: from 90 % of the lesson it is fully lost
 MIN_LOST = 1  # §6: under a minute is "not lost"
 
 Minutes = tuple[float, float]
-Segment = tuple[str, float, float]  # 'trans' | 'shelter' | 'learn', from, to
+Segment = tuple[str, float, float]  # 'trans' | 'shelter', from, to
 
 
 @dataclass(frozen=True)
@@ -113,13 +113,12 @@ def day_segments(
         if events and start <= events[-1]["end"] + s.to_shelter + s.from_shelter:
             events[-1]["end"] = max(events[-1]["end"], b)
         else:
-            events.append({"start": start, "end": b, "early": a < first, "first_end": b})
+            events.append({"start": start, "end": b, "early": a < first})
     segments: list[Segment] = []
     for e in events:
-        if e["early"]:  # lessons begin in the shelter: no way there, no loss
-            learn_end = e["end"] if s.morning_learning_continues else e["first_end"]
+        if e["early"]:  # lessons begin in the shelter: only the way there is not needed
             end = e["end"]
-            segments += [("learn", first, learn_end), ("shelter", learn_end, end)]
+            segments.append(("shelter", first, end))
         else:
             inside = e["start"] + s.to_shelter
             end = max(inside, e["end"])
@@ -135,18 +134,17 @@ def _overlap(a: float, b: float, x: float, y: float) -> float:
 def slot_loss(slot: Slot, segments: list[Segment], remote: bool, s: Settings) -> dict:
     """§5–6: lost minutes and status of one lesson."""
     length = slot.end - slot.start
-    parts = {"trans": 0.0, "shelter": 0.0, "learn": 0.0}
+    parts = {"trans": 0.0, "shelter": 0.0}
     for kind, a, b in segments:
         parts[kind] += _overlap(slot.start, slot.end, a, b)
     trans = min(parts["trans"], length)
     shelter = min(parts["shelter"], length - trans)
-    learn = min(parts["learn"], length - trans - shelter)
     if remote:
         lost = 0.0 if s.remote_alert_learning else shelter
     else:
         lost = trans + (0.0 if s.shelter_learning else shelter)
     status = "full" if lost >= FULL_SHARE * length else "partial" if lost >= MIN_LOST else "ok"
-    return {"lost": lost, "tr": trans, "sh": shelter, "shL": learn, "len": length, "status": status}
+    return {"lost": lost, "tr": trans, "sh": shelter, "len": length, "status": status}
 
 
 def school_report(q: Query, alerts: Iterable[Interval], s: Settings) -> dict:
@@ -186,8 +184,6 @@ def school_report(q: Query, alerts: Iterable[Interval], s: Settings) -> dict:
         ]
         until = (q.until - midnight).total_seconds() / 60 if q.until else 1e9
         parity = week_parity(day, year_start)
-        if not s.first_week_odd:
-            parity = EVEN if parity == ODD else ODD
         month = day.isoformat()[:7]
         counted = False
         segments_of: dict[tuple, list[Segment]] = {}  # same for classes with the same hours
@@ -216,10 +212,8 @@ def school_report(q: Query, alerts: Iterable[Interval], s: Settings) -> dict:
                 scheduled += length
                 time_spent["lost"] += lost
                 time_spent["trans"] += r["tr"]
-                time_spent["onlineAlert" if remote else "shelter"] += r["sh"] + r["shL"]
-                time_spent["online" if remote else "classroom"] += (
-                    length - r["tr"] - r["sh"] - r["shL"]
-                )
+                time_spent["onlineAlert" if remote else "shelter"] += r["sh"]
+                time_spent["online" if remote else "classroom"] += length - r["tr"] - r["sh"]
                 statuses[r["status"]] += 1
                 for subject in x.subjects:
                     if q.subjects is None or subject in q.subjects:

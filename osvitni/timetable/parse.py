@@ -21,6 +21,7 @@ Boys / girls: `Трудове навчання (хл) / Трудове навч�
 are still accepted.
 """
 
+import csv
 import re
 from datetime import time
 
@@ -130,7 +131,7 @@ def _parse_grid(rows: list[tuple[int, list[str]]], days: dict[int, int]) -> list
         if not m:
             if any(cells[i] for i in days if i < len(cells)):
                 raise TimetableError(
-                    f"Рядок {no}: у першій колонці має бути час уроку, наприклад 08:30–09:15."
+                    f"Рядок {no}: у першій колонці має бути час уроку, наприклад 08:30-09:15."
                 )
             continue
         start = _time(f"{m.group(1)}:{m.group(2)}")
@@ -149,7 +150,7 @@ def _parse_list(rows: list[tuple[int, list[str]]]) -> list[Lesson]:
     for idx, (no, parts) in enumerate(rows):
         if len(parts) < 4:
             raise TimetableError(
-                f"Рядок {no}: потрібно 4 значення — день, початок, кінець, предмет. {_LIST_EXAMPLE}"
+                f"Рядок {no}: потрібно 4 значення - день, початок, кінець, предмет. {_LIST_EXAMPLE}"
             )
         day, start, end = _day(parts[0]), _time(parts[1]), _time(parts[2])
         subject = ", ".join(p for p in parts[3:] if p)
@@ -172,7 +173,7 @@ def parse_table(rows: Table) -> list[Lesson]:
     """Parse a table (list of rows of cell strings) in list or grid layout."""
     cleaned = _clean(rows)
     if not cleaned:
-        raise TimetableError("Розклад порожній — додайте хоча б один урок.")
+        raise TimetableError("Розклад порожній - додайте хоча б один урок.")
     days = _grid_days(cleaned[0][1])
     lessons = _parse_grid(cleaned, days) if days else _parse_list(cleaned)
     lessons = list(dict.fromkeys(lessons))  # drop exact duplicate rows
@@ -181,9 +182,54 @@ def parse_table(rows: Table) -> list[Lesson]:
     return lessons
 
 
+def _split(text: str, delimiter: str, strict: bool = False) -> Table:
+    """Standard CSV: a quoted cell may hold separators and line breaks."""
+    lines = text.splitlines(keepends=True)
+    try:
+        return list(csv.reader(lines, delimiter=delimiter, skipinitialspace=True, strict=strict))
+    except csv.Error as exc:
+        raise TimetableError(
+            "Не вдалося прочитати .csv: перевірте лапки в назвах предметів."
+        ) from exc
+
+
+def _score(rows: Table) -> tuple[int, int]:
+    """How many cells are weekday names or times: the right separator gives the most.
+    The number of cells decides between equals (a header without days or times)."""
+    cells = (c.strip().lower() for row in rows for c in row)
+    known = sum(c in _DAYS or bool(_TIME.match(c) or _RANGE.fullmatch(c)) for c in cells)
+    return known, sum(map(len, rows))
+
+
+def _best_split(text: str) -> Table:
+    best = max(";\t,", key=lambda d: _score(_split(text, d)))
+    return _split(text, best, strict=True)  # an unclosed quote would swallow the lessons after it
+
+
+def csv_rows(text: str) -> Table:
+    """CSV / pasted text -> table. The separator (`;`, tab or `,`) is found from the content."""
+    text = re.sub(r"\Asep=.\r?\n", "", text.lstrip("\ufeff"), flags=re.IGNORECASE)  # Excel's hint
+    rows = _best_split(text)
+    if not any(len(_grid_days(["", *row])) >= 2 for row in rows):
+        # A list may use another separator on every line.
+        if any(0 < len(row) < 4 for row in rows):
+            rows = [row for line in text.splitlines() for row in _best_split(line) or [[line]]]
+        return rows
+    header = next(row for row in rows if any(c.strip() for c in row))
+    if _grid_days(header):
+        for no, row in enumerate(rows, start=1):
+            # An unquoted separator inside a name would silently move lessons to other days.
+            if len(row) > len(header) and _RANGE.search(row[0]):
+                raise TimetableError(
+                    f"Рядок {no}: клітинок більше, ніж у заголовку. Якщо в назві предмета є кома "
+                    "або крапка з комою, візьміть назву в лапки."
+                )
+    return rows
+
+
 def parse_timetable(text: str) -> list[Lesson]:
     """Parse pasted text / CSV: cells separated by `,` `;` or tab."""
-    return parse_table([re.split(r"[;,\t]", line) for line in text.splitlines()])
+    return parse_table(csv_rows(text))
 
 
 def lessons_to_rows(lessons: list[Lesson]) -> list[list]:
@@ -196,7 +242,7 @@ def lessons_to_rows(lessons: list[Lesson]) -> list[list]:
 
 def lessons_from_rows(rows) -> list[Lesson]:
     """Inverse of `lessons_to_rows`; the data comes back from the browser, so check it all."""
-    bad = TimetableError("Не вдалося прочитати розклад — завантажте файл ще раз.")
+    bad = TimetableError("Не вдалося прочитати розклад - завантажте файл ще раз.")
     if not isinstance(rows, list) or not rows or len(rows) > 500:
         raise bad
     lessons = []

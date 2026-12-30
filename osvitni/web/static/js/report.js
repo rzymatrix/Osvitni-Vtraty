@@ -273,7 +273,7 @@
     }
     if (mode === "last5") {
       byDay(last5);
-      out.sub = "Останні 5 навчальних днів" + (last5.length ? " · " + dmy(last5[0][0]) + "–" + dmyy(lastDay) : "");
+      out.sub = "Останні 5 навчальних днів" + (last5.length ? " · " + dmy(last5[0][0]) + "-" + dmyy(lastDay) : "");
       out.empty = "Ще немає навчальних днів.";
     } else if (mode === "day") {
       var day = el.day.value;
@@ -290,17 +290,17 @@
     } else if (mode === "week") {
       var w = el.week.value.split("|");
       byDay(daysBetween(w[0], w[1]));
-      out.sub = "Тиждень " + dmy(w[0]) + "–" + dmyy(w[1]);
+      out.sub = "Тиждень " + dmy(w[0]) + "-" + dmyy(w[1]);
       out.empty = "Цього тижня уроків немає.";
     } else if (mode === "range") {
       var a = el.from.value, b = el.to.value;
       if (!a || !b || a > b) {
         out.sub = "Свій період";
-        out.empty = "Оберіть початковий і кінцевий день (початок — не пізніше кінця).";
+        out.empty = "Оберіть початковий і кінцевий день (початок - не пізніше кінця).";
         return out;
       }
       var days = daysBetween(a, b);
-      out.sub = dmyy(a) + " — " + dmyy(b);
+      out.sub = dmyy(a) + " - " + dmyy(b);
       out.empty = "У цьому періоді уроків немає.";
       if (days.length <= MAX_DAY_BARS) {
         byDay(days);
@@ -316,7 +316,7 @@
         out.unit = "год";
         order.forEach(function (k) {
           var x = weeks[k];
-          out.labels.push(dmy(x.first) + "–" + dmy(x.last));
+          out.labels.push(dmy(x.first) + "-" + dmy(x.last));
           out.values.push(Math.round(x.l / 6) / 10);
           out.incomplete.push(x.gap);
           out.scheduled += x.s; out.lost += x.l;

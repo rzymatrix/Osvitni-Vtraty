@@ -1,5 +1,6 @@
 """«Мій розклад»: a visitor's own file, read and counted without being stored."""
 
+import csv
 import io
 import json
 
@@ -9,6 +10,7 @@ from test_dashboard_api import KYIV, PERIOD, client, conn  # noqa: F401  (fixtur
 
 from osvitni.alerts import repo as alerts_repo
 from osvitni.alerts.model import Alert
+from osvitni.timetable.xlsx import read_rows
 
 CSV = """Вівторок, 08:30, 09:15, Математика
 Вівторок, 09:25, 10:10, Англійська мова (1 група) / Фізика (2 група)
@@ -40,8 +42,8 @@ def test_own_file_gives_a_report_and_is_not_stored(client, conn):  # noqa: F811
     mine = upload(client, CSV)
     assert mine["name"] == "rozklad.csv" and mine["groups"] == ["1", "2"] and mine["sexes"] == []
     r = report(client, mine["lessons"]).get_json()
-    # Tuesday's first lesson is under the alert as a whole; the parallel groups are one slot.
-    assert r["T"]["lost"] == 45 and r["T"]["scheduled"] == 135 and r["L"]["total"] == 3
+    # Tuesday's first lesson is under the alert from its 2nd minute; the parallel groups are one slot.
+    assert r["T"]["lost"] == 44 and r["T"]["scheduled"] == 135 and r["L"]["total"] == 3
     slots = r["days"]["2026-09-01"]["slots"]
     assert [(x["no"], x["subjects"]) for x in slots] == [
         (1, ["Математика"]), (2, ["Англійська мова", "Фізика"]),
@@ -99,10 +101,10 @@ def test_whole_school_file(client, conn):  # noqa: F811
     mine = upload(client, SCHOOL, "school.xlsx")
     assert [c["name"] for c in mine["classes"]] == ["7Я", "8Я"] and "lessons" not in mine
     r = report(client, None, classes=mine["classes"]).get_json()
-    assert r["classes"] == 2 and r["T"]["lost"] == 90 and r["days"] == {}
+    assert r["classes"] == 2 and r["T"]["lost"] == 88 and r["days"] == {}
     assert {x["id"] for x in r["byCls"]} == {"7Я", "8Я"}
     one = report(client, None, classes=mine["classes"], only=["8Я"]).get_json()
-    assert one["T"]["lost"] == 45 and [x["name"] for x in one["bySubj"]] == ["Фізика"]
+    assert one["T"]["lost"] == 44 and [x["name"] for x in one["bySubj"]] == ["Фізика"]
     assert report(client, None, classes=mine["classes"], only=["5А"]).status_code == 400
     assert stored(conn) == 0
 
@@ -190,3 +192,19 @@ def test_bad_report_requests_are_400(client, change):  # noqa: F811
     good = [[1, "08:30", "09:15", "Хімія", None]]
     assert report(client, **{"lessons": good, **change}).status_code == 400
     assert client.post("/api/my-report", data="x").status_code == 400
+
+
+def as_csv(xlsx: bytes, delimiter: str, encoding: str) -> bytes:
+    """What Excel writes: characters missing from the encoding become "?"."""
+    out = io.StringIO()
+    csv.writer(out, delimiter=delimiter).writerows(read_rows(xlsx))
+    return out.getvalue().encode(encoding, "replace")
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "cp1251", "utf-16"])
+@pytest.mark.parametrize("delimiter", [",", ";", "\t"])
+def test_csv_gives_the_same_lessons_as_xlsx(client, delimiter, encoding):  # noqa: F811
+    template = client.get("/template.xlsx").data
+    for xlsx, key in ((template, "lessons"), (SCHOOL, "classes")):
+        mine = upload(client, as_csv(xlsx, delimiter, encoding), "my.csv")
+        assert mine[key] == upload(client, xlsx, "my.xlsx")[key]
